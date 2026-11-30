@@ -31,6 +31,8 @@ public:
     void ReleaseBackBufferResources();
     void CreatePickingStagingTex();
 
+    bool IsGameUIVisible() const { return isGameUIVisible; }
+
 private:
     // Menu bar
     void RenderMenuBar(HWND& hwnd);
@@ -62,6 +64,7 @@ private:
     void RenderDebugAABBDraw();
     void RenderDebugGrid();
     void RenderDebugVision();
+    void RenderDebugAgentPath();
 
     // Reender RTTR
     template<typename T>
@@ -94,7 +97,12 @@ private:
     // flags
     bool isDiretionalLightDebugOpen = false;
     bool isWorldSettingOpen = false;
+    bool isGameObjectAABBDebugOpen = false;
     bool isPhysicsDebugOpen = true;
+    bool isGridDebugOpen = true;
+    bool isVisionDebugOpen = true;
+    bool isAgentPathDebugOpen = true;
+    bool isGameUIVisible = true;
 
     std::string currScenePath{};
 

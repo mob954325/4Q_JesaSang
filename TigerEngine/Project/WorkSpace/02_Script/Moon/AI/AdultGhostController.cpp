@@ -26,6 +26,8 @@ RTTR_REGISTRATION
         (rttr::policy::ctor::as_std_shared_ptr);
 }
 
+
+
 nlohmann::json AdultGhostController::Serialize()
 {
     return JsonHelper::MakeSaveData(this);
@@ -80,10 +82,7 @@ void AdultGhostController::OnUpdate(float delta)
     if (!currentState) return;
 
     currentState->ChangeStateLogic();
-
-    // 상태가 바뀌었으면 Update 실행하지 않음
-    if (currentState == fsmStates[(int)state])
-        currentState->Update(delta);
+    currentState->Update(delta);
 }
 
 void AdultGhostController::OnFixedUpdate(float dt)
@@ -166,79 +165,16 @@ void AdultGhostController::LoadAnimation()
 }
 
 
-
-// -------------------------------------------------
-// Movement
-// -------------------------------------------------
-bool AdultGhostController::MoveToTarget(float delta)
-{
-    if (!agent || !agent->hasTarget) return false;
-
-    auto grid = GridSystem::Instance().GetMainGrid();
-    if (!grid) return false;
-
-    // 경로 없으면 생성
-    if (agent->path.empty())
-    {
-        agent->path = grid->FindPath(agent->cx, agent->cy, agent->targetCX, agent->targetCY);
-        if (agent->path.empty()) return false;
-    }
-
-    // 다음 칸 이동 
-    auto next = agent->path.front();
-    Vector3 targetPos = grid->GridToWorldFromCenter(next.first, next.second);
-
-    Vector3 pos = agent->GetOwner()->GetTransform()->GetWorldPosition();
-    Vector3 dir = targetPos - pos;
-    dir.y = 0;
-
-    // 해당 칸 도착 
-    if (dir.Length() < agent->reachDist)
-    {
-        agent->cx = next.first;
-        agent->cy = next.second;
-        agent->path.erase(agent->path.begin());
-        return agent->path.empty(); // 이 칸은 끝까지 가도록 
-    }
-
-    dir.Normalize();
-    agent->MoveAgent(dir, agent->patrolSpeed, delta);
-    RotateByDirection(dir, delta);
-
-    return false;
-}
-
-void AdultGhostController::RotateByDirection(const Vector3& moveDir, float delta)
-{
-    if (moveDir.LengthSquared() <= 0.0001f)
-        return;
-
-    auto tr = GetOwner()->GetTransform();
-
-    Vector3 dir = -moveDir; // 모델 반전 보정
-    float targetYaw = atan2f(dir.x, dir.z);
-    float currentYaw = tr->GetYaw();
-
-    float deltaYaw = WrapAngleRad(targetYaw - currentYaw);
-
-    float turnSpeed = 6.0f; // 플레이어보다 느리게
-    float newYaw = currentYaw + deltaYaw * turnSpeed * delta;
-
-    tr->SetEuler(Vector3(0.f, newYaw, 0.f));
-}
-
-
 // -------------------------------------------------
 // Helper
 // -------------------------------------------------
 
 void AdultGhostController::ResetAgentForMove(float speed)
 {
-    agent->patrolSpeed = speed;
-    agent->externalControl = true;
-    agent->hasTarget = false;
-    agent->path.clear();
-    agent->isWaiting = false;
+    if (!agent) return;
+
+    agent->SetSpeed(speed);
+    agent->ClearTarget();
 }
 
 
@@ -264,6 +200,29 @@ bool AdultGhostController::IsSeeing(GameObject* target) const
     return vision->CheckVision(target, 30, 400);
 }
 
+bool AdultGhostController::CanDetectPlayer() const
+{
+    auto* player = GetAITarget();
+    return IsSeeing(player);
+}
+
+// 시야에 안 보여도 소실 거리 안이면 계속 추격 가능하게
+bool AdultGhostController::CanKeepChase()
+{
+    auto* player = GetPlayer();
+    if (!player) return false;
+
+    auto* playerController = player->GetComponent<PlayerController>();
+    if (playerController && playerController->GetPlayerState() == PlayerState::Hide)
+        return false;
+
+    Vector3 myPos = GetOwner()->GetTransform()->GetWorldPosition();
+    Vector3 playerPos = player->GetTransform()->GetWorldPosition();
+
+    const float loseDistance = 500.0f;
+    return Vector3::Distance(myPos, playerPos) <= loseDistance;
+}
+
 // Object Getter 
 GameObject* AdultGhostController::GetAITarget() const // Raycast 전용 (IsSeeing()에서 사용)
 {
@@ -283,28 +242,94 @@ bool AdultGhostController::IsPlayerInSenseRange()
     auto* playerController = playerObj->GetComponent<PlayerController>();
     if (!playerController) return false;
 
+    if (playerController->GetPlayerState() == PlayerState::Hide)
+        return false;
+
     float senseRadius = playerController->GetCurSenseRadiuse();
     if (senseRadius <= 0) return false;
 
-    Vector3 pPos = playerObj->GetTransform()->GetWorldPosition(); // playerObj->GetTransform()->GetLocalPosition();
+    Vector3 pPos = playerObj->GetTransform()->GetWorldPosition();
     Vector3 gPos = this->GetOwner()->GetTransform()->GetWorldPosition();
 
     return Vector3::Distance(pPos, gPos) <= senseRadius;
 }
 
+bool AdultGhostController::IsPlayerHidden() const
+{
+    auto* player = GetPlayer();
+    if (!player) return false;
+
+    auto* pc = player->GetComponent<PlayerController>();
+    if (!pc) return false;
+
+    return pc->GetPlayerState() == PlayerState::Hide;
+}
+
+bool AdultGhostController::CanAttackPlayer() 
+{
+    if (IsPlayerHidden())
+        return false;
+
+    auto* aiTr = GetOwner()->GetTransform();
+    auto* attackTarget = GetAITarget();
+    if (!aiTr || !attackTarget)
+        return false;
+
+    // 시야 안에 있어야 공격 허용
+    if (!IsSeeing(attackTarget))
+        return false;
+
+    Vector3 myPos = aiTr->GetWorldPosition();
+    Vector3 targetPos = GetPlayer()->GetTransform()->GetWorldPosition();
+
+    float attackRange = 120;
+
+    auto grid = GridSystem::Instance().GetMainGrid();
+    if (grid)
+        attackRange = grid->cellSize * 2.0f;
+
+    float dx = myPos.x - targetPos.x;
+    float dz = myPos.z - targetPos.z;
+    float range = sqrtf(dx * dx + dz * dz);
+
+    cout << "[AdultGhostController] Checking Attack Range: " << range << " (Threshold: " << attackRange << ")\n";
+
+    return range <= attackRange;
+}
+
 void AdultGhostController::StartPostBabyCare()
 {
     postCareTimer = 0.0f;
-    postCareActive = true;
-    if (target)
-    {
-        forcedTargetPos = target->GetTransform()->GetLocalPosition(); // 플레이어 위치 저장
-    }
+    postCareActive = false;      // 더 이상 Chase에 묶어둘 필요 없음
+    chaseReason = ChaseReason::None;
+    searchReason = SearchReason::None;
 
-    // PostBabyCare 동안 기존 target 제거
     target = nullptr;
-    agent->hasTarget = false;
-    agent->path.clear();
+    if (agent)
+        agent->ClearTarget();
+
+    // 달래기 끝났으면 순찰 경로로 복귀
+    ChangeState(AdultGhostState::Return);
+}
+
+void AdultGhostController::StartBabyCryChase(GameObject* babyGhostObj)
+{
+    if (!babyGhostObj) return;
+
+    // Adult가 참고할 타겟 저장
+    target = babyGhostObj;
+
+    // Baby가 울고 있는 현재 위치 저장
+    forcedTargetPos = babyGhostObj->GetTransform()->GetWorldPosition();
+
+    // BabyCry 전용 추격 이유 설정
+    chaseReason = ChaseReason::FromBabyCry;
+
+    cout << "[AdultGhostController] StartBabyCryChase cryPos = ("
+        << forcedTargetPos.x << ", " << forcedTargetPos.y << ", " << forcedTargetPos.z << ")\n";
+
+    // Chase로 전환
+    ChangeState(AdultGhostState::Chase);
 }
 
 // -------------------------------------------------
@@ -327,19 +352,123 @@ void AdultGhostController::OnPlayerNoise(const Vector3& noiseWorldPos)
     // Search 상태로 전환 + 목표 좌표 설정 
     lastPlayerGrid = { cx, cy, true };
 
+    searchReason = SearchReason::FromPatrol;
     ChangeState(AdultGhostState::Search);
+}
+
+void AdultGhostController::OnBabyCry(const Vector3& cryWorldPos)
+{
+    if (state != AdultGhostState::Patrol) return;
+
+    forcedTargetPos = cryWorldPos;
+    chaseReason = ChaseReason::FromBabyCry;
+    ChangeState(AdultGhostState::Chase);
 }
 
 void AdultGhostController::OnAttackHit()
 {
-    //if (state == AdultGhostState::Chase)
-    //{
-    //    std::cout << "[FSM] Chase -> Attack (Collision)\n";
-    //    ChangeState(AdultGhostState::Attack);
-    //}
-
-    if (state == AdultGhostState::Chase /*state != AdultGhostState::Attack*/)
+    if (state == AdultGhostState::Chase)
     {
         ChangeState(AdultGhostState::Attack);
     }
+}
+
+void AdultGhostController::SetAITarget(GameObject* newTarget)
+{
+    if (!agent) return;
+
+    target = newTarget;
+    if (!target) return;
+
+    auto grid = GridSystem::Instance().GetMainGrid();
+    if (!grid) return;
+
+    int tx, ty;
+    if (grid->WorldToGridFromCenter(target->GetTransform()->GetLocalPosition(), tx, ty)) // GetWorldPosition
+    {
+        agent->SetTarget(tx, ty);
+    }
+
+    //if (!grid->WorldToGridFromCenter(target->GetTransform()->GetLocalPosition(), tx, ty))
+    //    return;
+    // 여기선 일단 막힌 칸이면 그냥 타겟만 저장하고 이동은 보류
+    // 실제 Chase에서 UpdateTargetGrid()가 보정해서 잡게 둠
+    // agent->SetTarget(tx, ty);
+}
+
+
+// -------------------------------------------------
+// WayPoint 관련 
+// -------------------------------------------------
+
+void AdultGhostController::SetNextPatrolTarget()
+{
+    if (patrolPointCount <= 0 || !agent)
+        return;
+
+    auto grid = GridSystem::Instance().GetMainGrid();
+    if (!grid)
+        return;
+
+    int myX, myY;
+    if (!grid->WorldToGridFromCenter(GetOwner()->GetTransform()->GetWorldPosition(), myX, myY))
+        return;
+
+    for (int i = 0; i < patrolPointCount; ++i)
+    {
+        GridPos& p = patrolPoints[patrolIndex];
+
+        // 현재 위치와 같은 waypoint는 건너뜀
+        if ((p.x != myX || p.y != myY) &&
+            grid->IsWalkableFromCenter(p.x, p.y) &&
+            agent->SetTarget(p.x, p.y))
+        {
+            lastVisitedWaypoint = patrolIndex;
+
+            std::cout << "[Adult Patrol] Next Waypoint: "
+                << patrolIndex << " (" << p.x << "," << p.y << ")\n";
+
+            patrolIndex++;
+            if (patrolIndex >= patrolPointCount)
+                patrolIndex = 0;
+
+            return;
+        }
+
+        patrolIndex++;
+        if (patrolIndex >= patrolPointCount)
+            patrolIndex = 0;
+    }
+
+    std::cout << "[Adult Patrol] No valid next waypoint found.\n";
+}
+
+void AdultGhostController::SetReturnToLastWaypoint()
+{
+    if (!agent) return;
+
+    if (lastVisitedWaypoint >= 0 && lastVisitedWaypoint < patrolPointCount)
+    {
+        GridPos& p = patrolPoints[lastVisitedWaypoint];
+        if (agent->SetTarget(p.x, p.y))
+            return;
+    }
+
+    // 마지막 지점이 막혀 있으면 이동 가능한 다른 순찰 지점을 찾는다.
+    for (int i = 0; i < patrolPointCount; ++i)
+    {
+        GridPos& p = patrolPoints[i];
+        if (agent->SetTarget(p.x, p.y))
+        {
+            lastVisitedWaypoint = i;
+            return;
+        }
+    }
+
+    auto grid = GridSystem::Instance().GetMainGrid();
+    if (!grid) return;
+
+    int tx, ty;
+    if (grid->WorldToGridFromCenter(initialPosition, tx, ty))
+        agent->SetTarget(tx, ty);
 }

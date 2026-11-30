@@ -7,9 +7,10 @@
 #include "Components/FBXData.h"
 #include "Components/AnimationController.h"
 
-class EnemySoundSource;
 #include "Util/CollisionLayer.h"
 
+
+class EnemySoundSource;
 class IBabyGhostState;
 class BabyGhost_Patrol;
 class BabyGhost_Search;
@@ -27,13 +28,17 @@ struct GridPos_Baby
     int x = -1;
     int y = -1;
     bool valid = false;
+
+    GridPos_Baby() = default;
+    GridPos_Baby(int x_, int y_) : x(x_), y(y_), valid(true) {}
+    GridPos_Baby(int x_, int y_, bool v_) : x(x_), y(y_), valid(v_) {}
 };
 
 // Search 상태의 진입 경로 
 enum class SearchReason_Baby
 {
     FromPatrol,   // 기척 or 함정 으로 넘어옴 
-    FromCry,    // 추격 실패    으로 넘어옴 
+    FromCry,      // 추격 실패    으로 넘어옴 
     None
 };
 
@@ -70,13 +75,7 @@ private:
     // FSM
     void InitFSMStates();
     void ChangeState(BabyGhostState state);
-
-    // Animation
     void LoadAnimation();
-
-    // Movement (공통)
-    bool MoveToTarget(float delta);
-    void RotateByDirection(const Vector3& moveDir, float delta);
 
 public:
     void OnStart() override;
@@ -91,18 +90,32 @@ public:
     void ResetAgentForMove(float speed);
     bool IsSeeing(GameObject* target) const;
     bool IsPlayerInSenseRange();
+    bool IsPlayerHidden() const;
 
     GameObject* GetAITarget() const;
     GameObject* GetPlayer() const;
-
 
     // 플레이어 발견 마지막 위치 (그리드 좌표) 
     GridPos_Baby lastPlayerGrid;
 
 
+public: // Patrol Waypoints
+    static const int MAX_PATROL_POINTS = 20;
+
+    GridPos_Baby patrolPoints[MAX_PATROL_POINTS];
+    int patrolPointCount = 0;
+
+private:
+    int patrolIndex = 0;
+    
     // 상태의 진입 경로 (어떤 이유로 들어왔는가)
     SearchReason_Baby searchReason = SearchReason_Baby::None;
 
+
+public:
+    // WayPoint 관련
+    void SetNextPatrolTarget();
+    void SetReturnToNearestPatrolTarget();
 
 public:
     // friend

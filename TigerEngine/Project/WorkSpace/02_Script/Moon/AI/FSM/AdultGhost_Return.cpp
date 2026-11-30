@@ -8,63 +8,42 @@ void AdultGhost_Return::Enter()
 
     adultGhost->animController->ChangeState("Idle");
 
-    // 웨이포인트 좌표
-    auto grid = GridSystem::Instance().GetMainGrid();
-    if (grid)
-    {
-        int wx, wy;
-        auto wp = adultGhost->initialPosition; // 웨이 포인트 = AI가 처음 배치된 위치
-        if (grid->WorldToGridFromCenter(wp, wx, wy))
-        {
-            adultGhost->agent->targetCX = wx;
-            adultGhost->agent->targetCY = wy;
-            adultGhost->agent->hasTarget = true;
-            adultGhost->agent->path.clear();
-        }
-    }
+    // 최근 웨이 포인트로 이동
+    adultGhost->SetReturnToLastWaypoint();
 }
 
 void AdultGhost_Return::ChangeStateLogic()
 {
-    // 1. 시야에 플레이어가 들어오면 Chase
+    // 복귀 목표를 설정하지 못했다면 Patrol에서 다음 지점을 다시 찾는다.
+    if (!adultGhost->agent->HasTarget() && !adultGhost->agent->IsArrived())
+    {
+        adultGhost->ChangeState(AdultGhostState::Patrol);
+        return;
+    }
+
+    // 1. 시야에 플레이어가 들어오고, Hide 상태가 아니면 Chase
     auto* player = adultGhost->GetAITarget();
-    if (player && adultGhost->IsSeeing(player))
+    if (player && !adultGhost->IsPlayerHidden() && adultGhost->CanDetectPlayer() /*adultGhost->IsSeeing(player)*/)
     {
         cout << "[AdultGhost_Return] Player detected -> Chase" << endl;
         adultGhost->ChangeState(AdultGhostState::Chase);
         return;
     }
 
-
-    // 2. 복귀 완료 (그리드 좌표 적용) : 현재 위치와 initialPosition 비교
-    auto grid = GridSystem::Instance().GetMainGrid();
-    if (!grid) return;
-
-    int cx, cy;
-    if (!grid->WorldToGridFromCenter(adultGhost->GetOwner()->GetTransform()->GetWorldPosition(), cx, cy))
-        return;
-
-    // 웨이포인트 그리드 좌표
-    int wx, wy;
-    if (!grid->WorldToGridFromCenter(adultGhost->initialPosition, wx, wy))
-        return;
-    if (cx == wx && cy == wy)
+    // 2. 도착 체크
+    if (adultGhost->agent->IsArrived())
     {
-        cout << "[AdultGhost_Return] Reached waypoint -> Patrol" << endl;
+        // 복귀한 waypoint는 이미 도착했으니 다음 patrol point부터 시작
+        if (adultGhost->patrolPointCount > 0)
+        {
+            adultGhost->patrolIndex++;
+            if (adultGhost->patrolIndex >= adultGhost->patrolPointCount)
+                adultGhost->patrolIndex = 0;
+        }
+
         adultGhost->ChangeState(AdultGhostState::Patrol);
         return;
     }
-
-    //// 복귀 완료 : 현재 위치와 initialPosition 비교
-    //auto tr = adultGhost->GetOwner()->GetTransform();
-    //float distSqr = (tr->GetWorldPosition() - adultGhost->initialPosition).LengthSquared();
-    //const float arrivalThreshold = 150.0f; // 거의 도착했으면
-    //if (distSqr <= arrivalThreshold * arrivalThreshold)
-    //{
-    //    cout << "[AdultGhost_Return] Reached waypoint -> Patrol" << endl;
-    //    adultGhost->ChangeState(AdultGhostState::Patrol);
-    //    return;
-    //}
 }
 
 void AdultGhost_Return::Update(float deltaTime)
@@ -73,12 +52,9 @@ void AdultGhost_Return::Update(float deltaTime)
 
 void AdultGhost_Return::FixedUpdate(float deltaTime)
 {
-    adultGhost->MoveToTarget(deltaTime);
 }
 
 void AdultGhost_Return::Exit()
 {
-    adultGhost->agent->externalControl = false;
-    adultGhost->agent->path.clear();
-    adultGhost->agent->hasTarget = false;
+    adultGhost->agent->ClearTarget();
 }

@@ -12,14 +12,11 @@ void AdultGhost_Patrol::Enter()
 
     agent = adultGhost->agent;
 
-    agent->patrolSpeed = 0.8f;  // Patrol 속도 
-    agent->SetWaitTime(3.0f);   // 목표 지점에서 대기 시간 
-
+    adultGhost->ResetAgentForMove(0.8f);
     adultGhost->animController->ChangeState("Idle");
 
-    // 아직 이동 중이 아니라면 랜덤 목표 설정
-    if (!agent->hasTarget && !agent->isWaiting)
-        agent->PickRandomTarget();
+    // 무조건 웨이포인트 설정 
+    adultGhost->SetNextPatrolTarget();
 }
 
 void AdultGhost_Patrol::ChangeStateLogic()
@@ -33,7 +30,7 @@ void AdultGhost_Patrol::ChangeStateLogic()
     }
 
     // 2. 기척 or 함정 감지 : 시야 밖에서 감지 
-    if (adultGhost->IsPlayerInSenseRange())
+    if (!adultGhost->IsPlayerHidden() && adultGhost->IsPlayerInSenseRange())
     {
         std::cout << "[AdultGhost_Patrol] PLAYER FOUND (Sense)!" << std::endl;
         auto grid = GridSystem::Instance().GetMainGrid();
@@ -44,7 +41,6 @@ void AdultGhost_Patrol::ChangeStateLogic()
             if (playerObj && grid->WorldToGridFromCenter(playerObj->GetTransform()->GetLocalPosition(), px, py))
             {
                 adultGhost->lastPlayerGrid = { px, py, true };
-                std::cout << "[Patrol → Search] Save Sense/Grid = (" << px << "," << py << ")\n";
             }
         }
         adultGhost->searchReason = SearchReason::FromPatrol;
@@ -62,7 +58,15 @@ void AdultGhost_Patrol::Update(float deltaTime)
 
 void AdultGhost_Patrol::FixedUpdate(float deltaTime)
 {
+    if (!agent) return;
+
+    // 목표 설정에 실패했거나 도착했다면 다음 순찰 지점을 찾는다.
+    if (!agent->HasTarget() || agent->IsArrived())
+    {
+        adultGhost->SetNextPatrolTarget();
+    }
 }
+
 
 void AdultGhost_Patrol::Exit()
 {
@@ -74,9 +78,8 @@ void AdultGhost_Patrol::Exit()
     adultGhost->curSeeingHideObject = nullptr;
     adultGhost->hideLookRegistered = false;
 
-    agent->hasTarget = false;
-    agent->path.clear();
-    agent->isWaiting = false;
+    if (agent)
+        agent->ClearTarget();
 }
 
 

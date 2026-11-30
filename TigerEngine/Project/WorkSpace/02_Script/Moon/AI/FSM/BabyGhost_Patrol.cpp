@@ -12,14 +12,13 @@ void BabyGhost_Patrol::Enter()
 
     agent = babyGhost->agent;
 
-    agent->patrolSpeed = 0.8f;  // Patrol 속도 
-    agent->SetWaitTime(3.0f);   // 목표 지점에서 대기 시간 
-
+    babyGhost->ResetAgentForMove(0.8f);
     babyGhost->animController->ChangeState("Idle");
 
-    // 아직 이동 중이 아니라면 랜덤 목표 설정
-    if (!agent->hasTarget && !agent->isWaiting)
-        agent->PickRandomTarget();
+    if (!agent->HasTarget())
+    {
+        babyGhost->SetNextPatrolTarget();
+    }
 }
 
 void BabyGhost_Patrol::ChangeStateLogic()
@@ -61,6 +60,13 @@ void BabyGhost_Patrol::Update(float deltaTime)
 
 void BabyGhost_Patrol::FixedUpdate(float deltaTime)
 {
+    if (!agent) return;
+
+    // 목표 설정에 실패했거나 도착했다면 다음 순찰 지점을 찾는다.
+    if (!agent->HasTarget() || agent->IsArrived())
+    {
+        babyGhost->SetNextPatrolTarget();
+    }
 }
 
 void BabyGhost_Patrol::Exit()
@@ -73,9 +79,8 @@ void BabyGhost_Patrol::Exit()
     babyGhost->curSeeingHideObject = nullptr;
     babyGhost->hideLookRegistered = false;
 
-    agent->hasTarget = false;
-    agent->path.clear();
-    agent->isWaiting = false;
+    if (agent)
+        agent->ClearTarget();
 }
 
 
