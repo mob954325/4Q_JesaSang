@@ -1,49 +1,109 @@
 #include "AdultGhost_Chase.h"
+#include "AdultGhost_Search.h"
+
 #include "EngineSystem/SceneSystem.h"
 
-
-// 3초 동안은 무조건 플레이어 위치를 향해서 이동하고, (그리드에서 걸을 수 있는 영역만을 통해서 최단거리 이동)
-// 3초 이후에, 여전히 플레이어가 시야 범위 내에 있으면 여전히 플레이어 향해서 이동하지만, 
-// 3초 이후에, 플레이어가 범위 내에 없으면 탐색 Search 상태로 넘어간다. 
 
 void AdultGhost_Chase::Enter()
 {
     cout << "[AdultGhost_Chase] Enter Chase State" << endl;
 
-    agent = adultGhost->agent;
-
-    aiTarget = SceneSystem::Instance().GetCurrentScene()->GetGameObjectByName("AITarget");
-    if (aiTarget)
-    {
-        auto wp = aiTarget->GetTransform()->GetLocalPosition();
-        // cout << "[Chase Enter] AITarget Local = (" << wp.x << ", " << wp.y << ", " << wp.z << ")" << endl;
-    }
-
     chaseTimer = 0.0f;
     repathTimer = 0.0f;
+    sightCheckTimer = 0.0f;
+    waitRotateTimer = 0.0f;
+    waitMoveTimer = 0.0f; 
 
-    // 추격 속도 세팅 
-    agent->patrolSpeed = 4.0f;
+    adultGhost->ResetAgentForMove(4.0f); // Chase 속도
+    adultGhost->animController->ChangeState("Idle");
 
-    // Agent 초기화 
-    agent->externalControl = true;  // 자율 AI 봉인
-    agent->isWaiting = false;
-    agent->waitTimer = 0.0f;
-    agent->hasTarget = true;        // 항상 true 유지
-    agent->path.clear();
+    if (!adultGhost->target)
+        adultGhost->target = adultGhost->GetPlayer();
+    
+
+    if (adultGhost->chaseReason == ChaseReason::FromBabyCry)
+    {
+        mode = ChaseMode::BabyCry_MoveToCryPoint;
+
+        auto grid = GridSystem::Instance().GetMainGrid();
+        if (grid)
+        {
+            Vector3 cryPos = adultGhost->forcedTargetPos;
+
+            // forcedTargetPos가 제대로 안 들어왔으면 target 위치로 fallback
+            if (adultGhost->target)
+                cryPos = adultGhost->target->GetTransform()->GetWorldPosition();
+
+            int tx, ty;
+            if (grid->WorldToGridFromCenter(cryPos, tx, ty))
+            {
+                adultGhost->agent->SetTarget(tx, ty);
+                cout << "[AdultGhost_Chase] BabyCry target = (" << tx << ", " << ty << ")\n";
+            }
+            else
+            {
+                cout << "[AdultGhost_Chase] BabyCry target invalid\n";
+            }
+        }
+    }
+    else
+    {
+        mode = ChaseMode::Normal;
+    }
+
+    cout << "[AdultGhost_Chase] chaseReason = " << (int)adultGhost->chaseReason << endl;
 }
 
 void AdultGhost_Chase::ChangeStateLogic()
 {
-    if (!aiTarget) return;
+    if (!adultGhost->target) return;
 
-    // 3초 이후에만 상태 전환 가능 
-    if (chaseTimer >= forceChaseTime)
+
+    // 1. Hide 상태면 공격 안 함
+    //if (adultGhost->IsPlayerHidden())
+    //{
+    //    adultGhost->ChangeState(AdultGhostState::Return);
+    //    return;
+    //}
+    if (adultGhost->IsPlayerHidden())
     {
-        if (!adultGhost->vision->CheckVision(aiTarget, 90, 400))
+        adultGhost->searchReason = SearchReason::FromChase;
+        adultGhost->ChangeState(AdultGhostState::Search);
+        return;
+    }
+
+    // 2. 충돌이 아니어도 공격 가능 거리면 Attack
+    if (adultGhost->CanAttackPlayer())
+    {
+        cout << "[AdultGhost_Chase] In attack range -> Attack\n";
+        adultGhost->ChangeState(AdultGhostState::Attack);
+        return;
+    }
+
+    if (adultGhost->state == AdultGhostState::Attack) return;
+    if (adultGhost->postCareActive) return; // PostBabyCare 중이면 포기 금지 (Chase 유지)
+
+    if (mode == ChaseMode::Normal)
+    {
+        if (sightCheckTimer >= sightCheckInterval)
         {
-            cout << "[AdultGhost_Chase] ChangeState -> AdultGhostState::Search" << endl;
+            sightCheckTimer = 0.0f;
+
+            if (!adultGhost->CanKeepChase())
+            {
+                SaveLastPlayerGrid();
+                adultGhost->searchReason = SearchReason::FromChase;
+                adultGhost->ChangeState(AdultGhostState::Search);
+                return;
+            }
+        }
+
+        if (CanGiveUpChase())
+        {
+            SaveLastPlayerGrid();
+            adultGhost->searchReason = SearchReason::FromChase;
             adultGhost->ChangeState(AdultGhostState::Search);
+            return;
         }
     }
 }
@@ -51,87 +111,214 @@ void AdultGhost_Chase::ChangeStateLogic()
 void AdultGhost_Chase::Update(float deltaTime)
 {
     chaseTimer += deltaTime;
+    repathTimer += deltaTime;
+    sightCheckTimer += deltaTime;
 
-    if (!aiTarget) return;
-
-    auto grid = GridSystem::Instance().GetMainGrid();
-    if (!grid) return;
-
-
-    // [ 플레이어 위치 -> Grid ]
-    int px, py;
-    auto pwp = aiTarget->GetTransform()->GetLocalPosition();
-    grid->WorldToGridFromCenter(pwp, px, py);
-    cout << "[Chase Repath] Player Grid = (" << px << "," << py << ")\n";
-
-    // [ AI 위치 -> Grid ]
-    auto myPos = adultGhost->GetOwner()->GetTransform()->GetWorldPosition();
-    int cx, cy;
-    grid->WorldToGridFromCenter(myPos, cx, cy);
-    cout << "[Agent] Self Grid = (" << cx << "," << cy << ")\n";
+    if (!adultGhost->target) return;
 
 
-    // [ 어느정도 이동했을 때 경로 갱신 ]
-    int dist = abs(px - agent->targetCX) + abs(py - agent->targetCY);
-
-    const int repathThreshold = 2; // 2칸 이상 차이날 때만
-    if (dist >= repathThreshold)
+    switch (mode)
     {
-        agent->targetCX = px;
-        agent->targetCY = py;
+    case ChaseMode::Normal:
+        if (repathTimer >= repathInterval)
+        {
+            UpdateTargetGrid();
+            repathTimer = 0.0f;
+        }
+        break;
 
-        // 진행중인 경로가 거의 끝났을 때만 리셋
-        if (agent->path.size() <= 2)
-            agent->path.clear();
+    case ChaseMode::BabyCry_MoveToCryPoint:
+        if (adultGhost->agent->IsArrived())
+        {
+            mode = ChaseMode::BabyCry_RotateWait;
+            waitRotateTimer = 0.0f;
+            adultGhost->agent->ClearTarget();
+        }
+        break;
 
-        agent->hasTarget = true;
+    case ChaseMode::BabyCry_RotateWait:
+        waitRotateTimer += deltaTime;
+        if (waitRotateTimer >= waitRotateTime)
+        {
+            auto* player = adultGhost->GetPlayer();
+            auto grid = GridSystem::Instance().GetMainGrid();
+            if (player && grid)
+            {
+                int px, py;
+                if (grid->WorldToGridFromCenter(player->GetTransform()->GetWorldPosition(), px, py))
+                    adultGhost->agent->SetTarget(px, py);
+            }
 
-        cout << "[Chase] ReTarget -> (" << px << "," << py << ")\n";
+            mode = ChaseMode::BabyCry_ForceMoveToPlayer;
+            waitMoveTimer = 0.0f;
+        }
+        break;
+
+    case ChaseMode::BabyCry_ForceMoveToPlayer:
+        waitMoveTimer += deltaTime;
+        if (waitMoveTimer >= moveTime)
+        {
+            if (adultGhost->IsSeeing(adultGhost->target))
+            {
+                mode = ChaseMode::Normal;
+                adultGhost->chaseReason = ChaseReason::None;
+            }
+            else
+            {
+                auto grid = GridSystem::Instance().GetMainGrid();
+                if (grid)
+                {
+                    int px, py;
+                    auto wp = adultGhost->target->GetTransform()->GetWorldPosition();
+                    if (grid->WorldToGridFromCenter(wp, px, py))
+                        adultGhost->lastPlayerGrid = { px, py, true };
+                }
+
+                adultGhost->searchReason = SearchReason::FromChase;
+                adultGhost->chaseReason = ChaseReason::None;
+                adultGhost->ChangeState(AdultGhostState::Search);
+                return;
+            }
+        }
+        break;
     }
 }
 
+
 void AdultGhost_Chase::FixedUpdate(float deltaTime)
 {
-    if (!agent || !agent->hasTarget) return;
-
-    auto grid = GridSystem::Instance().GetMainGrid();
-    if (!grid) return;
-
-    // 경로 없으면 생성
-    if (agent->path.empty())
+    if (mode == ChaseMode::BabyCry_RotateWait)
     {
-        agent->path = grid->FindPath(agent->cx, agent->cy, agent->targetCX, agent->targetCY);
-        if (agent->path.empty()) return;
+        auto tr = adultGhost->GetOwner()->GetTransform();
+        float newYaw = tr->GetYaw() + XMConvertToRadians(90.f) * deltaTime;
+        tr->SetEuler(Vector3(0.f, newYaw, 0.f));
     }
-
-    // 다음 칸 이동 
-    auto next = agent->path.front();
-    Vector3 targetPos = grid->GridToWorldFromCenter(next.first, next.second);
-
-    Vector3 pos = agent->GetOwner()->GetTransform()->GetWorldPosition();
-    Vector3 dir = targetPos - pos;
-    dir.y = 0;
-
-    // 해당 칸 도착 
-    if (dir.Length() < agent->reachDist)
-    {
-        agent->cx = next.first;
-        agent->cy = next.second;
-        agent->path.erase(agent->path.begin());
-        return; // 이 칸은 끝까지 가도록 
-    }
-
-    dir.Normalize();
-    agent->MoveAgent(dir, agent->patrolSpeed, deltaTime);
 }
 
 void AdultGhost_Chase::Exit()
 {
-    agent->hasTarget = false;
-    agent->isWaiting = false;
-    agent->waitTimer = 0.f;
-    agent->path.clear();
-    agent->externalControl = false;
+    adultGhost->agent->ClearTarget();
+}
 
-    cout << "[AdultGhost_Chase] Exit" << endl;
+
+// ------------------------------------------------------------------------- 
+
+void AdultGhost_Chase::UpdateTargetGrid()
+{
+    auto grid = GridSystem::Instance().GetMainGrid();
+    if (!grid) return;
+
+    // [ 플레이어 위치 -> Grid ]
+    int px, py;
+    auto wp = adultGhost->target->GetTransform()->GetLocalPosition();
+    if (!grid->WorldToGridFromCenter(wp, px, py)) return;
+
+    int tx = px;
+    int ty = py;
+
+    if (!FindNearestWalkableCell(px, py, tx, ty))
+    {
+        cout << "[AdultGhost_Chase] No walkable cell near target ("
+            << px << ", " << py << ")\n";
+        return;
+    }
+
+    adultGhost->agent->SetTarget(tx, ty);
+
+    cout << "[AdultGhost_Chase] ChaseTarget=("
+        << tx << "," << ty << "), PlayerCell=(" << px << "," << py << ")\n";
+}
+
+
+// 추격 포기 조건
+bool AdultGhost_Chase::CanGiveUpChase() const
+{
+    if (chaseTimer < minChaseTime)
+        return false;
+
+    // BabyCry에서 추격 중이면 포기 금지
+    if (adultGhost->chaseReason == ChaseReason::FromBabyCry || adultGhost->postCareActive)
+        return false;
+
+    // 일반적인 경우 : 시야 밖이면 포기 
+    return !adultGhost->IsSeeing(adultGhost->target);
+}
+
+void AdultGhost_Chase::SaveLastPlayerGrid()
+{
+    auto grid = GridSystem::Instance().GetMainGrid();
+    if (!grid || !adultGhost->target) return;
+
+    int px, py;
+    auto wp = adultGhost->target->GetTransform()->GetLocalPosition();
+    if (grid->WorldToGridFromCenter(wp, px, py))
+    {
+        adultGhost->lastPlayerGrid = { px, py, true };
+    }
+}
+
+bool AdultGhost_Chase::FindNearestWalkableCell(int targetX, int targetY, int& outX, int& outY)
+{
+    auto grid = GridSystem::Instance().GetMainGrid();
+    if (!grid) return false;
+
+    // 1. 목표 칸 자체가 안 막혀 있으면 그대로 사용
+    if (grid->IsWalkableFromCenter(targetX, targetY))
+    {
+        outX = targetX;
+        outY = targetY;
+        return true;
+    }
+
+    // 2. AI 현재 위치 구하기
+    int myX, myY;
+    auto myPos = adultGhost->GetOwner()->GetTransform()->GetWorldPosition();
+    if (!grid->WorldToGridFromCenter(myPos, myX, myY))
+        return false;
+
+    // 3. 목표 칸 주변 반경 탐색
+    // 반경 1 -> 2 -> 3 순서로 넓혀가면서, 이동 가능한 칸 중 AI와 가장 가까운 칸 선택
+    for (int r = 1; r <= 3; ++r)
+    {
+        bool found = false;
+        float bestScore = FLT_MAX;
+        int bestX = -1;
+        int bestY = -1;
+
+        for (int y = targetY - r; y <= targetY + r; ++y)
+        {
+            for (int x = targetX - r; x <= targetX + r; ++x)
+            {
+                // 현재 반경의 테두리만 검사
+                if (abs(x - targetX) != r && abs(y - targetY) != r)
+                    continue;
+
+                if (!grid->IsWalkableFromCenter(x, y))
+                    continue;
+
+                if (grid->IsOccupied(x, y))
+                    continue;
+
+                // AI 기준으로 가까운 칸 우선
+                float score = float(abs(x - myX) + abs(y - myY));
+
+                if (score < bestScore)
+                {
+                    bestScore = score;
+                    bestX = x;
+                    bestY = y;
+                    found = true;
+                }
+            }
+        }
+
+        if (found)
+        {
+            outX = bestX;
+            outY = bestY;
+            return true;
+        }
+    }
+
+    return false;
 }

@@ -8,6 +8,7 @@
 #include "imguiFileDialog/ImGuiFileDialog.h"
 #include "../Components/FBXData.h"
 #include "../Components/Decal.h"
+#include "../RenderPass/ParticleSource/Effect.h"
 #include "../Object/GameObject.h"
 #include "../Util/DebugDraw.h"
 #include "../Manager/WorldManager.h"
@@ -19,6 +20,8 @@
 #include "../EngineSystem/GridSystem.h"
 #include "../Components/CharacterControllerComponent.h"
 #include "../Components/GridComponent.h"
+#include "../Components/AgentComponent.h"
+#include "../EngineSystem/AgentSystem.h"
 
 #include "Datas/ReflectionMedtaDatas.hpp"
 
@@ -28,6 +31,8 @@
 #include "../Components/VisionComponent.h"
 #include "../Components/UI/TextUI.h"
 #include "../Util/EncodeConvertHelper.h"
+#include "../Manager/UIManager.h"
+#include "../Base/System/TimeSystem.h"
 
 // Payload
 // Prefab payload
@@ -109,16 +114,16 @@ void Editor::Update()
 {
     Scene* currScene = SceneSystem::Instance().GetCurrentScene().get();
 
-    currScene->ForEachGameObject([](GameObject* obj){
-        if(obj->GetName() == "FreeCamera") return;        
+    currScene->ForEachGameObject([](GameObject* obj) {
+        if (obj->GetName() == "FreeCamera") return;
         obj->UpdateAABB();
-     });    
+        });
 
     CheckObjectPicking();
     CheckObjectDeleteKey();
 }
 
-void Editor::Render(HWND &hwnd)
+void Editor::Render(HWND& hwnd)
 {
     ImGuizmo::BeginFrame();
 
@@ -126,7 +131,7 @@ void Editor::Render(HWND &hwnd)
     RenderHierarchy();
     RenderInspector();
     RenderDebugAABBDraw();
-    //RenderCameraFrustum();
+    // RenderCameraFrustum();
     RenderWorldSettings();
     RenderShadowMap();
     RenderPrefabWindow(hwnd);
@@ -134,6 +139,7 @@ void Editor::Render(HWND &hwnd)
     RenderGizmoSettings();
     // RenderWorldGrid();
     RenderGizmo();
+    RenderVariantDebugger();
 
     ImGui::Begin("DebugPickItem");
     {
@@ -167,10 +173,10 @@ void Editor::RenderMenuBar(HWND& hwnd)
         if (ImGui::BeginMenu("File"))
         {
             if (ImGui::MenuItem("Save current scene"))
-			{
-				SaveCurrentScene(hwnd);
-			}
-            else if(ImGui::MenuItem("Load scene"))
+            {
+                SaveCurrentScene(hwnd);
+            }
+            else if (ImGui::MenuItem("Load scene"))
             {
                 LoadScene(hwnd);
             }
@@ -183,9 +189,29 @@ void Editor::RenderMenuBar(HWND& hwnd)
             {
                 isDiretionalLightDebugOpen = !isDiretionalLightDebugOpen;
             }
+            if (ImGui::MenuItem("Game Object AABB"))
+            {
+                isGameObjectAABBDebugOpen = !isGameObjectAABBDebugOpen;
+            }
             if (ImGui::MenuItem("Physics Collider"))
             {
                 isPhysicsDebugOpen = !isPhysicsDebugOpen;
+            }
+            if (ImGui::MenuItem("Grid Debug"))
+            {
+                isGridDebugOpen = !isGridDebugOpen;
+            }
+            if (ImGui::MenuItem("Vision Debug"))
+            {
+                isVisionDebugOpen = !isVisionDebugOpen;
+            }
+            if (ImGui::MenuItem("Agent Path Debug"))
+            {
+                isAgentPathDebugOpen = !isAgentPathDebugOpen;
+            }
+            if (ImGui::MenuItem("Game UI", nullptr, isGameUIVisible))
+            {
+                isGameUIVisible = !isGameUIVisible;
             }
             ImGui::EndMenu();
         }
@@ -205,6 +231,15 @@ void Editor::RenderMenuBar(HWND& hwnd)
             }
             ImGui::EndMenu();
         }
+        if (ImGui::BeginMenu("Debugger"))
+        {
+            if (ImGui::MenuItem("Window n GameInfo"))
+            {
+                isOpenVariantDebugger = !isOpenVariantDebugger;
+            }
+            ImGui::EndMenu();
+        }
+
         RenderPlayModeControls();
     }
     ImGui::EndMainMenuBar();
@@ -224,14 +259,14 @@ void Editor::RenderHierarchy()
 
     // 각 오브젝트 표시
     scene->ForEachGameObject([this](GameObject* obj)
-    {
-        Transform* tr = obj->GetComponent<Transform>();
-        if (!tr) return;
+        {
+            Transform* tr = obj->GetComponent<Transform>();
+            if (!tr) return;
 
-        if (tr->GetParent() != nullptr) return; // 루트만
+            if (tr->GetParent() != nullptr) return; // 루트만
 
-        DrawHierarchyNode(obj);
-    });
+            DrawHierarchyNode(obj);
+        });
 
     // 빈 공간을 dropspace로 만들기
     DrawHierarchyDropSpace();
@@ -303,7 +338,7 @@ void Editor::DrawHierarchyNode(GameObject* obj)
                         dtr->SetParent(tr);
                     }
                 }
-            }         
+            }
         }
 
         // 프리팹 -> 오브젝트 부모 연결 후 구성
@@ -340,7 +375,7 @@ void Editor::DrawHierarchyDropSpace()
     // 2. 빈 공간을 드롭 타겟으로 지정한다.
     ImVec2 avail = ImGui::GetContentRegionAvail(); // 창에서 사용 가능한 남은 공간
 
-    if (avail.y < 1.0f) avail.y = 1.0f; // 최소 남은 공간 == 1.0f
+    if (avail.y < 200.0f) avail.y = 200.0f; // 최소 남은 공간 == 1.0f
 
     // 배경 전체(남은 영역)를 아이템으로 만든다
     ImGui::InvisibleButton("##HierarchyBlankSpace", avail,
@@ -640,6 +675,8 @@ GameObject* Editor::InstantiatePrefabFromJson(const std::vector<std::string>& js
         if (created[i] && parentIDs[i] == -1)
             return created[i];
     }
+
+    return nullptr;
 }
 
 void Editor::CollectSubtree(GameObject* root, std::vector<std::string>& out)
@@ -763,7 +800,7 @@ void Editor::RenderInspector()
 {
     ImGui::Begin("Inspector");
     {
-        if(selectedObject == nullptr)
+        if (selectedObject == nullptr)
         {
             ImGui::Text("No gameObject selected");
         }
@@ -883,7 +920,7 @@ void Editor::DrawAddComponentPopup(GameObject* obj)
                 if (ImGui::MenuItem(e->name.c_str()))
                 {
                     e->creator(obj);
-                    
+
                     ImGui::CloseCurrentPopup();
                 }
             }
@@ -945,7 +982,7 @@ void Editor::RenderPlayModeControls()
     if (ImGui::Button("Stop"))
     {
         playMode.SetPlayMode(PlayModeState::Stopped);
-        SceneSystem::Instance().GetCurrentScene()->ReloadSceneByJson();
+        SceneSystem::Instance().GetCurrentScene()->ReloadScene();
         CameraSystem::Instance().SetCurrCameraToFreeCamera();
     }
     ImGui::PopStyleColor(3);
@@ -1022,8 +1059,8 @@ void Editor::RenderShadowMap()
         ImGui::Image(
             (ImTextureID)shadowSRV,
             size,
-            ImVec2(0, 1),   
-            ImVec2(1, 0)    
+            ImVec2(0, 1),
+            ImVec2(1, 0)
         );
 
         ImGui::End();
@@ -1229,7 +1266,7 @@ void Editor::RenderWorldManager()
     rttr::type t = rttr::type::get(inst);
 
     // 1. worldManager의 인스턴스를 렌더링한다. ( 구조체, 클래스 내용 제외 )
-    ReadVariants(inst); 
+    ReadVariants(inst);
 
     ImGui::Separator();
     // 2. shadow data
@@ -1432,7 +1469,6 @@ void Editor::RenderComponentInfo(std::string compName, T* comp)
 
     if (compName == "Image")
     {
-
         for (auto& prop : t.get_properties())
         {
             std::string keyUITex = "ChooseUITexDlgKey##" + std::to_string((uintptr_t)comp);
@@ -1443,7 +1479,7 @@ void Editor::RenderComponentInfo(std::string compName, T* comp)
             if (value.is_type<std::string>() && name == "path")
             {
                 std::string path = value.get_value<std::string>();
-                ImGui::Text("Current Path: %s", path.c_str());
+                ImGui::Text("Current Image Path: %s", path.c_str());
 
                 if (ImGui::Button("Browse texture"))
                 {
@@ -1466,7 +1502,7 @@ void Editor::RenderComponentInfo(std::string compName, T* comp)
             }
         }
     }
-    
+
     if (compName == "AudioSourceComponent" || compName == "AudioManagerComponent")
     {
         for (auto& prop : t.get_properties())
@@ -1519,6 +1555,260 @@ void Editor::RenderComponentInfo(std::string compName, T* comp)
         }
     }
 
+    if (compName == "Effect")
+    {
+        auto* fx = dynamic_cast<Effect*>(comp);
+        if (!fx)
+        {
+            ImGui::PushID(comp);
+            ReadVariants(*comp);
+            ImGui::PopID();
+            return;
+        }
+
+        ImGui::PushID(comp);
+
+        if (ImGui::Button("Play"))
+            fx->Play();
+        ImGui::SameLine();
+        if (ImGui::Button("Stop"))
+            fx->Stop();
+
+        ImGui::Separator();
+        ImGui::Text("Emitters");
+
+        if (ImGui::Button("Add Emitter"))
+            fx->emitters.emplace_back();
+
+        for (size_t i = 0; i < fx->emitters.size(); )
+        {
+            Emitter& em = fx->emitters[i];
+            ImGui::PushID(static_cast<int>(i));
+
+            std::string header = "Emitter " + std::to_string(i);
+            bool openEmitter = ImGui::CollapsingHeader(header.c_str(), ImGuiTreeNodeFlags_DefaultOpen);
+
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Remove"))
+            {
+                fx->emitters.erase(fx->emitters.begin() + static_cast<std::ptrdiff_t>(i));
+                ImGui::PopID();
+                continue;
+            }
+
+            if (openEmitter)
+            {
+                // basic
+                ImGui::Checkbox("enabled", &em.enabled);
+                ImGui::SameLine();
+                ImGui::Checkbox("playing", &em.playing);
+                ImGui::DragFloat3("localOffset", &em.localOffset.x, 0.1f);
+
+                // billboard
+                {
+                    const char* items[] = { "ScreenFacing", "YAxis" };
+                    int v = (em.billboard == BillboardType::ScreenFacing) ? 0 : 1;
+                    if (ImGui::Combo("billboard", &v, items, IM_ARRAYSIZE(items)))
+                        em.billboard = (v == 0) ? BillboardType::ScreenFacing : BillboardType::YAxis;
+                }
+
+                // sprite sheet
+                if (ImGui::TreeNode("SpriteSheet"))
+                {
+                    const bool hasTex = (em.sheet.resource && em.sheet.resource->srv);
+                    if (hasTex)
+                    {
+                        ImGui::Text("Texture: Loaded");
+                        ImGui::Image(
+                            (ImTextureID)em.sheet.resource->srv.Get(),
+                            ImVec2(64, 64));
+                        ImGui::SameLine();
+                        ImGui::Text("(%.0fx%.0f)", em.sheet.resource->texSizePx.x, em.sheet.resource->texSizePx.y);
+                    }
+                    else
+                    {
+                        ImGui::Text("Texture: <none>");
+                    }
+
+                    // texture path
+                    {
+                        std::string path = em.sheet.texturePath;
+                        if (ImGui::InputText(
+                            "texturePath",
+                            path.data(),
+                            path.capacity() + 1,
+                            ImGuiInputTextFlags_CallbackResize,
+                            [](ImGuiInputTextCallbackData* data) -> int
+                            {
+                                if (data->EventFlag == ImGuiInputTextFlags_CallbackResize)
+                                {
+                                    auto* str = static_cast<std::string*>(data->UserData);
+                                    str->resize(data->BufTextLen);
+                                    data->Buf = str->data();
+                                }
+                                return 0;
+                            },
+                            &path))
+                        {
+                            em.sheet.texturePath = path;
+                        }
+
+                        ImGui::SameLine();
+                        if (ImGui::SmallButton("Load##SpriteSheet"))
+                        {
+                            if (!em.sheet.texturePath.empty())
+                                em.sheet.SetPath(em.sheet.texturePath);
+                        }
+                    }
+
+                    std::string keyFxTex = "ChooseFxTexDlgKey##" + std::to_string((uintptr_t)comp) + "_" + std::to_string(i);
+                    if (ImGui::Button("Browse Texture"))
+                    {
+                        IGFD::FileDialogConfig config;
+                        config.path = "../";
+                        ImGuiFileDialog::Instance()->OpenDialog(keyFxTex, "Choose File", ".png,.jpg,.jpeg,.tga", config);
+                    }
+
+                    if (ImGuiFileDialog::Instance()->Display(keyFxTex))
+                    {
+                        if (ImGuiFileDialog::Instance()->IsOk())
+                        {
+                            std::string filePathName = ImGuiFileDialog::Instance()->GetFilePathName();
+                            std::filesystem::path relativePath = std::filesystem::relative(filePathName);
+                            em.sheet.SetPath(relativePath.string());
+                        }
+                        ImGuiFileDialog::Instance()->Close();
+                    }
+
+                    if (ImGui::Button("Clear Texture"))
+                    {
+                        em.sheet.texturePath.clear();
+                        em.sheet.resource.reset();
+                    }
+
+                    em.sheet.cols = std::max(1, em.sheet.cols);
+                    em.sheet.rows = std::max(1, em.sheet.rows);
+                    ImGui::DragInt("cols", &em.sheet.cols, 1.0f, 1, 256);
+                    ImGui::DragInt("rows", &em.sheet.rows, 1.0f, 1, 256);
+
+                    int maxFrames = std::max(1, em.sheet.cols * em.sheet.rows);
+                    em.sheet.frameCount = std::clamp(em.sheet.frameCount, 1, maxFrames);
+                    ImGui::DragInt("frameCount", &em.sheet.frameCount, 1.0f, 1, maxFrames);
+
+                    em.sheet.fps = std::max(0.0f, em.sheet.fps);
+                    ImGui::DragFloat("fps", &em.sheet.fps, 0.1f, 0.0f, 240.0f);
+
+                    em.sheet.baseSizeScale = std::max(0.001f, em.sheet.baseSizeScale);
+                    ImGui::DragFloat("baseSizeScale", &em.sheet.baseSizeScale, 0.01f, 0.001f, 100.0f);
+                    ImGui::Checkbox("sheet.loop", &em.sheet.loop);
+
+                    if (em.sheet.fps > 0.0f)
+                        ImGui::Text("flipbookDuration: %.3f", em.sheet.frameCount / em.sheet.fps);
+                    else
+                        ImGui::Text("flipbookDuration: <inf>");
+
+                    ImGui::TreePop();
+                }
+
+                // emission
+                ImGui::Separator();
+                ImGui::Text("Emission");
+                ImGui::DragFloat("duration", &em.duration, 0.05f, 0.0f, 99999.0f);
+                ImGui::Checkbox("looping", &em.looping);
+                ImGui::DragFloat("emitRate", &em.emitRate, 0.05f, 0.0f, 99999.0f);
+                ImGui::DragInt("burstCount", &em.burstCount, 1.0f, 0, 99999);
+                em.maxParticles = std::max(1, em.maxParticles);
+                ImGui::DragInt("maxParticles", &em.maxParticles, 1.0f, 1, 99999);
+
+                // particle mode
+                {
+                    const char* items[] = { "Dynamic", "Fixed" };
+                    int v = (em.particleMode == ParticleMode::Dynamic) ? 0 : 1;
+                    if (ImGui::Combo("particleMode", &v, items, IM_ARRAYSIZE(items)))
+                        em.particleMode = (v == 0) ? ParticleMode::Dynamic : ParticleMode::Fixed;
+                }
+
+                if (em.particleMode == ParticleMode::Dynamic)
+                {
+                    if (ImGui::TreeNode("Dynamic"))
+                    {
+                        // spawn dynamic
+                        ImGui::DragFloat("lifeMin", &em.dynamicData.lifeMin, 0.01f, 0.0f, 99999.0f);
+                        ImGui::DragFloat("lifeMax", &em.dynamicData.lifeMax, 0.01f, 0.0f, 99999.0f);
+                        em.dynamicData.lifeMax = std::max(em.dynamicData.lifeMin, em.dynamicData.lifeMax);
+
+                        ImGui::DragFloat("rotationMin", &em.dynamicData.rotationMin, 0.01f, -99999.0f, 99999.0f);
+                        ImGui::DragFloat("rotationMax", &em.dynamicData.rotationMax, 0.01f, -99999.0f, 99999.0f);
+                        em.dynamicData.rotationMax = std::max(em.dynamicData.rotationMin, em.dynamicData.rotationMax);
+
+                        ImGui::DragFloat2("sizeMin", &em.dynamicData.sizeMin.x, 0.01f, 0.0f, 99999.0f);
+                        ImGui::DragFloat2("sizeMax", &em.dynamicData.sizeMax.x, 0.01f, 0.0f, 99999.0f);
+                        em.dynamicData.sizeMax.x = std::max(em.dynamicData.sizeMin.x, em.dynamicData.sizeMax.x);
+                        em.dynamicData.sizeMax.y = std::max(em.dynamicData.sizeMin.y, em.dynamicData.sizeMax.y);
+
+                        ImGui::DragFloat("speedMin", &em.dynamicData.speedMin, 0.01f, 0.0f, 99999.0f);
+                        ImGui::DragFloat("speedMax", &em.dynamicData.speedMax, 0.01f, 0.0f, 99999.0f);
+                        em.dynamicData.speedMax = std::max(em.dynamicData.speedMin, em.dynamicData.speedMax);
+
+                        ImGui::DragFloat("angularMin", &em.dynamicData.angularMin, 0.01f, -99999.0f, 99999.0f);
+                        ImGui::DragFloat("angularMax", &em.dynamicData.angularMax, 0.01f, -99999.0f, 99999.0f);
+                        em.dynamicData.angularMax = std::max(em.dynamicData.angularMin, em.dynamicData.angularMax);
+
+                        ImGui::ColorEdit4("colorMin", &em.dynamicData.colorMin.x);
+                        ImGui::ColorEdit4("colorMax", &em.dynamicData.colorMax.x);
+
+                        // velocity shape
+                        {
+                            const char* items[] = { "Sphere", "Directional", "Cone", "Disk" };
+                            int v = static_cast<int>(em.velocityShape);
+                            if (ImGui::Combo("velocityShape", &v, items, IM_ARRAYSIZE(items)))
+                                em.velocityShape = static_cast<VelocityShape>(v);
+                        }
+
+                        ImGui::DragFloat3("emitDir", &em.emitDir.x, 0.01f, -1.0f, 1.0f);
+                        ImGui::DragFloat("coneAngleDeg", &em.coneAngleDeg, 0.1f, 0.0f, 180.0f);
+
+                        ImGui::TreePop();
+                    }
+                }
+                else // Fixed
+                {
+                    if (ImGui::TreeNode("Fixed"))
+                    {
+                        // spawn fixed
+                        ImGui::DragFloat("rotation", &em.fixedData.rotation, 0.01f, -99999.0f, 99999.0f);
+                        ImGui::DragFloat2("size", &em.fixedData.size.x, 0.01f, 0.0f, 99999.0f);
+                        ImGui::ColorEdit4("startColor", &em.fixedData.startColor.x);
+
+                        // flipbook play mode
+                        {
+                            const char* items[] = { "Once_Then_Die", "Once_Then_Hold", "Loop" };
+                            int v = static_cast<int>(em.filpbookPlayMode);
+                            if (ImGui::Combo("filpbookPlayMode", &v, items, IM_ARRAYSIZE(items)))
+                                em.filpbookPlayMode = static_cast<FlipbookPlayMode>(v);
+                        }
+
+                        ImGui::DragFloat("holdTime", &em.holdTime, 0.05f, 0.0f, 99999.0f);
+
+                        ImGui::TreePop();
+                    }
+                }
+
+                // runtime info
+                ImGui::Separator();
+                ImGui::Text("runtime: particles=%d, elapsed=%.2f", (int)em.particles.size(), em.elapsed);
+            }
+
+            ImGui::PopID();
+            ++i;
+        }
+
+        ImGui::Separator();
+        ReadVariants(*fx);
+        ImGui::PopID();
+        return;
+    }
+
     if (compName == "TextUI")
     {
         std::string fontPathKey = "ChooseTextUIFontDlgKey##" + std::to_string((uintptr_t)comp);
@@ -1535,7 +1825,7 @@ void Editor::RenderComponentInfo(std::string compName, T* comp)
                 std::wstring curW = value.get_value<std::wstring>();
                 std::string curPathUtf8 = WStringToUtf8(curW);
 
-                ImGui::Text("Current Path: %s", curPathUtf8.c_str());
+                ImGui::Text("Current Font Path: %s", curPathUtf8.c_str());
 
                 if (ImGui::Button("Browse"))
                 {
@@ -1583,8 +1873,8 @@ void Editor::RenderDebugAABBDraw()
     context->OMSetRenderTargets(1, renderTargetView.GetAddressOf(), depthStencliView.Get());
 
     // DebugDraw의 BasicEffect 설정
-    
-    Camera* cam{}; 
+
+    Camera* cam{};
     if (PlayModeSystem::Instance().IsPlaying())
     {
         cam = CameraSystem::Instance().GetCurrCamera();
@@ -1623,22 +1913,37 @@ void Editor::RenderDebugAABBDraw()
     // ===============================
     DebugDraw::g_Batch->Begin();
 
-    // AABB
-    SceneSystem::Instance().GetCurrentScene()->ForEachGameObject([&](GameObject* gameObject)
-        {
-            if (gameObject->IsDestory()) return;
-            if (gameObject->GetComponent<FBXRenderer>() != nullptr) return;
+    // GameObject AABB
+    if (isGameObjectAABBDebugOpen)
+    {
+        SceneSystem::Instance().GetCurrentScene()->ForEachGameObject([&](GameObject* gameObject)
+            {
+                if (gameObject->IsDestory()) return;
+                if (gameObject->GetComponent<FBXRenderer>() != nullptr) return;
 
-            XMVECTOR color = XMVectorSet(0.0f, 1.0f, 0.0f, 1.0f);
-            BoundingBox box = gameObject->GetAABB();
-            DebugDraw::Draw(DebugDraw::g_Batch.get(), box, color);
-        });
+                XMVECTOR color = XMVectorSet(0.0f, 1.0f, 0.0f, 1.0f);
+                BoundingBox box = gameObject->GetAABB();
+                DebugDraw::Draw(DebugDraw::g_Batch.get(), box, color);
+            });
+    }
 
-    // Grid 
-    RenderDebugGrid();
+    // Grid
+    if (isGridDebugOpen)
+    {
+        RenderDebugGrid();
+    }
+
+    // Agent Path
+    if (isAgentPathDebugOpen)
+    {
+        RenderDebugAgentPath();
+    }
 
     // Vision Ray
-    RenderDebugVision();
+    if (isVisionDebugOpen)
+    {
+        RenderDebugVision();
+    }
 
     // PhysX
     if (isPhysicsDebugOpen)
@@ -1660,16 +1965,11 @@ void Editor::RenderDebugGrid()
     float defaultYThickness = 0.01f;
     float highlightYThickness = 10.0f; // 원점과 걸을 수 없는 그리드 두께
 
-    /*int centerX = grid->width / 2;
-    int centerY = grid->height / 2;*/
     int centerX = (grid->width - 1) / 2;
     int centerY = (grid->height - 1) / 2;
 
 
     // 중앙 기준 좌표: -centerX ~ +centerX-1, -centerY ~ +centerY-1
-    //for (int cy = -centerY; cy < grid->height - centerY; ++cy)
-    //{
-    //    for (int cx = -centerX; cx < grid->width - centerX; ++cx)
     for (int cy = -centerY; cy <= centerY; ++cy)
     {
         for (int cx = -centerX; cx <= centerX; ++cx)
@@ -1710,6 +2010,49 @@ void Editor::RenderDebugGrid()
 }
 
 
+void Editor::RenderDebugAgentPath()
+{
+    GridComponent* grid = GridSystem::Instance().GetMainGrid();
+    if (!grid) return;
+
+    XMVECTOR color = XMVectorSet(1.0f, 0.6f, 0.0f, 1.0f); // 주황색 이동 경로
+    const float lineHeight = 5.0f; // Grid 디버그 라인과 겹치지 않도록 살짝 띄움
+
+    for (AgentComponent* agent : AgentSystem::Instance().GetAgents())
+    {
+        if (!agent || !agent->HasTarget())
+            continue;
+
+        const std::vector<GridCoord>& path = agent->GetPath();
+        std::size_t pathIndex = agent->GetPathIndex();
+        if (pathIndex >= path.size())
+            continue;
+
+        GameObject* owner = agent->GetOwner();
+        if (!owner)
+            continue;
+
+        // 시작점: Agent의 현재 위치에서 남은 경로의 첫 그리드 중점까지 이어서 그린다
+        Vector3 prevWorld = owner->GetTransform()->GetWorldPosition();
+        prevWorld.y += lineHeight;
+
+        for (std::size_t i = pathIndex; i < path.size(); ++i)
+        {
+            Vector3 nextWorld = grid->GridToWorldFromCenter(path[i].cx, path[i].cy);
+            nextWorld.y += lineHeight;
+
+            XMVECTOR start = XMVectorSet(prevWorld.x, prevWorld.y, prevWorld.z, 1.0f);
+            XMVECTOR end = XMVectorSet(nextWorld.x, nextWorld.y, nextWorld.z, 1.0f);
+
+            // 다음 그리드 중점까지 선분으로 연결 (경로 진행 순서대로)
+            DebugDraw::DrawRayDebug(DebugDraw::g_Batch.get(), start, end - start, color, false);
+
+            prevWorld = nextWorld;
+        }
+    }
+}
+
+
 void Editor::RenderDebugVision()
 {
     SceneSystem::Instance().GetCurrentScene()->ForEachGameObject([&](GameObject* go)
@@ -1723,60 +2066,60 @@ void Editor::RenderDebugVision()
 
 void Editor::SaveCurrentScene(HWND& hwnd)
 {
-	// 파일 저장 다이얼로그
-	OPENFILENAMEA ofn = {};
-	char szFile[260] = {};
+    // 파일 저장 다이얼로그
+    OPENFILENAMEA ofn = {};
+    char szFile[260] = {};
 
-	ofn.lStructSize = sizeof(ofn);
-	ofn.hwndOwner = hwnd;
-	ofn.lpstrFile = szFile;
-	ofn.nMaxFile = sizeof(szFile);
-	ofn.lpstrFilter = "JSON Files (*.json)\0*.json\0All Files (*.*)\0*.*\0";
-	ofn.nFilterIndex = 1;
-	ofn.lpstrFileTitle = NULL;
-	ofn.nMaxFileTitle = 0;
-	ofn.lpstrInitialDir = NULL;
-	ofn.Flags = OFN_PATHMUSTEXIST | OFN_OVERWRITEPROMPT 
-            | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;;
-	ofn.lpstrDefExt = "json";
+    ofn.lStructSize = sizeof(ofn);
+    ofn.hwndOwner = hwnd;
+    ofn.lpstrFile = szFile;
+    ofn.nMaxFile = sizeof(szFile);
+    ofn.lpstrFilter = "JSON Files (*.json)\0*.json\0All Files (*.*)\0*.*\0";
+    ofn.nFilterIndex = 1;
+    ofn.lpstrFileTitle = NULL;
+    ofn.nMaxFileTitle = 0;
+    ofn.lpstrInitialDir = NULL;
+    ofn.Flags = OFN_PATHMUSTEXIST | OFN_OVERWRITEPROMPT
+        | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;;
+    ofn.lpstrDefExt = "json";
 
-	if (GetSaveFileNameA(&ofn) != TRUE)
-		return; // 사용자가 취소함
+    if (GetSaveFileNameA(&ofn) != TRUE)
+        return; // 사용자가 취소함
 
-	std::string filename = szFile;
+    std::string filename = szFile;
 
-	// GameWorld를 파일에 저장
-	if (SceneSystem::Instance().GetCurrentScene()->SaveToJson(filename))
-	{
-		MessageBoxA(hwnd, "Scene saved successfully!", "Save", MB_OK | MB_ICONINFORMATION);        
-	}
-	else
-	{
-		MessageBoxA(hwnd, "Failed to save scene!", "Error", MB_OK | MB_ICONERROR);
-	}
+    // GameWorld를 파일에 저장
+    if (SceneSystem::Instance().GetCurrentScene()->SaveToJson(filename))
+    {
+        MessageBoxA(hwnd, "Scene saved successfully!", "Save", MB_OK | MB_ICONINFORMATION);
+    }
+    else
+    {
+        MessageBoxA(hwnd, "Failed to save scene!", "Error", MB_OK | MB_ICONERROR);
+    }
 }
 
-void Editor::LoadScene(HWND &hwnd)
+void Editor::LoadScene(HWND& hwnd)
 {
-    OPENFILENAMEA ofn ={};
+    OPENFILENAMEA ofn = {};
     char szFile[256] = {};
     ofn.lStructSize = sizeof(ofn);
     ofn.hwndOwner = hwnd;
     ofn.lpstrFile = szFile;
     ofn.nMaxFile = sizeof(szFile);
-	ofn.lpstrFilter = "JSON Files (*.json)\0*.json\0All Files (*.*)\0*.*\0";
-	ofn.nFilterIndex = 1;
-	ofn.lpstrFileTitle = NULL;
-	ofn.nMaxFileTitle = 0;
-	ofn.lpstrInitialDir = NULL;
-	ofn.Flags = OFN_PATHMUSTEXIST | OFN_OVERWRITEPROMPT 
-            | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
-	ofn.lpstrDefExt = "json";
+    ofn.lpstrFilter = "JSON Files (*.json)\0*.json\0All Files (*.*)\0*.*\0";
+    ofn.nFilterIndex = 1;
+    ofn.lpstrFileTitle = NULL;
+    ofn.nMaxFileTitle = 0;
+    ofn.lpstrInitialDir = NULL;
+    ofn.Flags = OFN_PATHMUSTEXIST | OFN_OVERWRITEPROMPT
+        | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
+    ofn.lpstrDefExt = "json";
 
     // NOTE : GetOpenFileNameA를 한 뒤로 CWD (Current Working Directory)가 선택한 폴더로 변경된다.
     // ->  OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR 플래그 추가 해줘서 방지
-    if (GetOpenFileNameA(&ofn) != TRUE) 
-	    return; // 사용자가 취소함
+    if (GetOpenFileNameA(&ofn) != TRUE)
+        return; // 사용자가 취소함
 
     std::string filename = szFile;
 
@@ -1785,11 +2128,11 @@ void Editor::LoadScene(HWND &hwnd)
     // scene으로 파일 데이터 로드하기
     if (scene->LoadToJson(filename))
     {
-    	MessageBoxA(hwnd, "Scene loaded successfully!", "Load", MB_OK | MB_ICONINFORMATION);
+        MessageBoxA(hwnd, "Scene loaded successfully!", "Load", MB_OK | MB_ICONINFORMATION);
     }
     else
     {
-    	MessageBoxA(hwnd, "Failed to load scene! object or world data not found.", "Error", MB_OK | MB_ICONERROR);
+        MessageBoxA(hwnd, "Failed to load scene! object or world data not found.", "Error", MB_OK | MB_ICONERROR);
     }
 }
 
@@ -1801,7 +2144,7 @@ void Editor::CreatePickingStagingTex()
     desc.MipLevels = 1;
     desc.ArraySize = 1;
     desc.Format = DXGI_FORMAT_R32_UINT;
-    desc.SampleDesc.Count = 1; 
+    desc.SampleDesc.Count = 1;
     desc.SampleDesc.Quality = 0;
     desc.Usage = D3D11_USAGE_STAGING;
     desc.BindFlags = 0;
@@ -1861,9 +2204,14 @@ void Editor::ReadVariants(rttr::instance inst)
 
     rttr::type t = inst.get_derived_type();
 
+    int propIndex = 0;
     // Get value from type
     for (auto& prop : t.get_properties())
     {
+        std::string propId = prop.get_name().to_string();
+        ImGui::PushID(propIndex);
+        ImGui::PushID(propId.c_str());
+
         rttr::variant value = prop.get_value(inst);
         std::string name = prop.get_name().to_string();
 
@@ -2028,6 +2376,38 @@ void Editor::ReadVariants(rttr::instance inst)
                 prop.set_value(inst, c);
             }
         }
+        else if (value.is_type<string>() && metaBrowse.is_valid())
+        {
+            std::string c = value.get_value<std::string>();
+
+            // inst 포인터 (가능하면 실제 객체 포인터)
+            void* p = inst.try_convert<void*>();
+            std::uintptr_t instId = reinterpret_cast<std::uintptr_t>(p);
+
+            // prop 이름을 섞어서 "같은 인스턴스의 다른 browse 프로퍼티"도 분리
+            std::string propName = prop.get_name().to_string();
+
+            // FileDialog key: inst + propName 조합 (표시용 텍스트는 ## 앞만, ID는 전체)
+            std::string key = "ChooseFileNormalStringKey##" + std::to_string(instId) + "##" + propName;
+
+            ImGui::Text("Current Path: %s", c.c_str());
+            if (ImGui::Button("Browse"))
+            {
+                IGFD::FileDialogConfig config;
+                config.path = "../";
+                ImGuiFileDialog::Instance()->OpenDialog(key, "Choose File", ".png,.jpg,.fbx,.glb,.ttf,.ttc,.json", config);
+            }
+            if (ImGuiFileDialog::Instance()->Display(key))
+            {
+                if (ImGuiFileDialog::Instance()->IsOk())
+                {
+                    std::string filePathName = ImGuiFileDialog::Instance()->GetFilePathName();
+                    std::filesystem::path relativePath = std::filesystem::relative(filePathName);
+                    prop.set_value(inst, relativePath.string());
+                }
+                ImGuiFileDialog::Instance()->Close();
+            }
+        }
         else if (value.is_type<std::wstring>() && !metaBrowse.is_valid())
         {
             // wstring(UTF-16) -> UTF-8(string) : ImGui InputText 버퍼
@@ -2055,6 +2435,10 @@ void Editor::ReadVariants(rttr::instance inst)
                 prop.set_value(inst, w);
             }
         }
+
+        ImGui::PopID(); // propId
+        ImGui::PopID(); // propIndex
+        ++propIndex;
     }
 }
 
@@ -2109,7 +2493,25 @@ void Editor::RenderCameraPanel()
     ImGui::End();
 }
 
-void Editor::OnInputProcess(const Keyboard::State &KeyState, const Keyboard::KeyboardStateTracker &KeyTracker, const Mouse::State &MouseState, const Mouse::ButtonStateTracker &MouseTracker)
+void Editor::RenderVariantDebugger()
+{
+    if (!isOpenVariantDebugger) return;
+    ImGui::Begin("variant debugger");
+    {
+        float x = UIManager::Instance().GetSize().x;
+        float y = UIManager::Instance().GetSize().y;
+        string screenSizeStr = "ScreenSize : " + to_string(x) + ", " + to_string(y);
+        ImGui::Text(screenSizeStr.c_str());
+
+        float fps = 1.0f / GameTimer::Instance().UnscaledDeltaTime();
+        string fpsStr = "Fps : " + to_string(fps);
+        ImGui::Text(fpsStr.c_str());
+    }
+    ImGui::End();
+}
+
+
+void Editor::OnInputProcess(const Keyboard::State& KeyState, const Keyboard::KeyboardStateTracker& KeyTracker, const Mouse::State& MouseState, const Mouse::ButtonStateTracker& MouseTracker)
 {
     isAABBPicking = false;
 

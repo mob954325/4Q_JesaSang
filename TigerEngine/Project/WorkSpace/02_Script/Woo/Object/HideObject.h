@@ -1,6 +1,8 @@
 #pragma once
 #include "Components/ScriptComponent.h"
 
+class GameObject;
+class Image;
 class PlayerController;
 
 /*
@@ -23,6 +25,11 @@ private:
     // components
     PlayerController* player = nullptr;
 
+    // child UI
+    Image* image_sensorOn = nullptr;
+    Image* image_interactionOn = nullptr;
+    Image* image_interactionGauge = nullptr;
+   
     // data
     float hideDurationTime = 10.0f;     // 최대 은신 시간
     float reHideCoolTime = 1.0f;        // 재은신 쿨타임
@@ -34,6 +41,13 @@ private:
 
     float hideDurationTimer = 0.0f;
     float reHideCoolTimer = 0.0f;
+
+
+    // 자개장은 추가 연출 필요
+    bool isJagaejang = false;
+    GameObject* openModel = nullptr;
+    GameObject* closeModel = nullptr;
+    void UpdateJagaejangModel();
 
 
 public:
@@ -51,6 +65,11 @@ public :
     bool IsPossibleHide();
     void StartHide(PlayerController* p);
     void StopHide();
+
+    // UI
+    void UISensorOnOff(bool flag);              // 플레이어 감지영역 UI
+    void UIInteractionOnOff(bool flag);         // 플레이어 상호작용 영역 UI
+    void UIGaugeUpate(float progress);          // 플레이어 인터랙션 UI
 
 
     // AI 시야 연결 - 선민 | 02.07 

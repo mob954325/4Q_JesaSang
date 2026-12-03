@@ -1,105 +1,126 @@
 #include "AdultGhost_Search.h"
-#include "Components/VisionComponent.h"
 #include "EngineSystem/SceneSystem.h"
+
 
 void AdultGhost_Search::Enter()
 {
     cout << "[AdultGhost_Search] Enter Search State" << endl;
 
-    // 초기화 
-    agent = adultGhost->agent;
-    agent->patrolSpeed = 3.5f;
-
-    agent->externalControl = true;
-    agent->path.clear();
-    agent->hasTarget = false;
-    agent->isWaiting = false;
-
-    arrived = false;
-    searchTimer = 0.0f;
-
-    if (hasSearchTarget)
+    if(adultGhost->IsPlayerHidden())
     {
-        agent->targetCX = targetCX;
-        agent->targetCY = targetCY;
-        agent->hasTarget = true;
+        cout << "[AdultGhost_Search] Player hidden → Return\n";
+        adultGhost->ChangeState(AdultGhostState::Return);
+        return;
     }
 
-    // (if) 기척 or 함정 감지로 넘어온 경우
-    // - 3초 정지 하고 → 소리난 곳으로 이동 → 3~5초간 회전하며 대기
+    arrived = false;
+    waitTimer = 0.0f;
+    rotateTimer = 0.0f;
 
-    // (if) 추격에서 추격 실패로 넘어온 경우
-    // - 마지막으로 플레이어 목격 했던 지점으로 이동 후 → 3~5초간 회전하며 대기
+    adultGhost->ResetAgentForMove(3.5f);
+    adultGhost->animController->ChangeState("Idle");
+
+    phase = SearchPhase::WaitBeforeMove;
+
+    // 1. Chase or Attack 에서 넘어온 경우 바로 이동
+    if (adultGhost->searchReason == SearchReason::FromPatrol)
+        phase = SearchPhase::WaitBeforeMove;
+    else
+        phase = SearchPhase::MoveToPoint;
+
+    // 2. 마지막 플레이어 위치 있으면 사용 
+    if (adultGhost->lastPlayerGrid.valid)
+    {
+        auto& p = adultGhost->lastPlayerGrid;
+        adultGhost->agent->SetTarget(p.x, p.y);
+        adultGhost->lastPlayerGrid.valid = false; // 1회성
+    }
+
+    // MoveToPoint인데 타겟이 없으면
+    if (phase == SearchPhase::MoveToPoint && !adultGhost->agent->HasTarget())
+    {
+        phase = SearchPhase::RotateSearch;
+        rotateTimer = 0.0f;
+    }
 }
 
 void AdultGhost_Search::ChangeStateLogic()
 {
-    // // 목적지에 도착하면 무조건 Patrol 상태로 전환
-    // if (!arrived) return;
-
-    // (임시) 무조건 5초 지나면 Patrol 상태로 전환 
-    if (searchTimer >= forceSearchTime)
+    // 1. 플레이어 발견 (Search 성공)
+    if (adultGhost->CanDetectPlayer())
     {
-        cout << "[AdultGhost_Search] ChangeState -> AdultGhostState::Patrol" << endl;
-        adultGhost->ChangeState(AdultGhostState::Patrol);
+        cout << "[AdultGhost_Search] Player Search!! " << endl;
+        adultGhost->ChangeState(AdultGhostState::Chase);
+        return;
+    }
+
+    // 2. 회전 시간 종료 (Search 실패)
+    if (phase == SearchPhase::RotateSearch && rotateTimer >= rotateTime)
+    {
+        cout << "[AdultGhost_Search] Search Fail.." << endl;
+        adultGhost->ChangeState(AdultGhostState::Return);
     }
 }
 
 void AdultGhost_Search::Update(float deltaTime)
 {
-    searchTimer += deltaTime;
+    if (adultGhost->IsPlayerHidden())
+    {
+        adultGhost->ChangeState(AdultGhostState::Return);
+        return;
+    }
+
+    // 1. 어느 단계든 플레이어 감지
+    if (adultGhost->CanDetectPlayer())
+    {
+        adultGhost->ChangeState(AdultGhostState::Chase);
+        return;
+    }
+
+    // 2. WaitBeforeMove 단계
+    if (phase == SearchPhase::WaitBeforeMove)
+    {
+        waitTimer += deltaTime;
+        if (waitTimer >= waitTime)
+        {
+            if (adultGhost->agent->HasTarget())
+                phase = SearchPhase::MoveToPoint;
+            else
+                phase = SearchPhase::RotateSearch; // 타겟 없으면 바로 회전
+        }
+    }
+
+    // 3. MoveToPoint 단계
+    else if (phase == SearchPhase::MoveToPoint)
+    {
+        if (adultGhost->agent->IsArrived())
+        {
+            phase = SearchPhase::RotateSearch;
+            rotateTimer = 0.0f;
+            adultGhost->agent->ClearTarget();
+        }
+    }
+
+    // 4. RotateSearch (타이머 증가 담당)
+    else if (phase == SearchPhase::RotateSearch)
+    {
+        rotateTimer += deltaTime;
+    }
 }
 
 void AdultGhost_Search::FixedUpdate(float deltaTime)
 {
-    if (!agent || !agent->hasTarget) return;
-
-    auto grid = GridSystem::Instance().GetMainGrid();
-    if (!grid) return;
-
-    if (agent->path.empty())
+    if (phase == SearchPhase::RotateSearch)
     {
-        agent->path = grid->FindPath(agent->cx, agent->cy, agent->targetCX, agent->targetCY);
-        if (agent->path.empty()) return;
-    }
-
-    auto next = agent->path.front();
-    Vector3 targetPos = grid->GridToWorldFromCenter(next.first, next.second);
-
-    Vector3 pos = agent->GetOwner()->GetTransform()->GetWorldPosition();
-    Vector3 dir = targetPos - pos;
-    dir.y = 0;
-
-    if (dir.Length() < agent->reachDist)
-    {
-        agent->cx = next.first;
-        agent->cy = next.second;
-        agent->path.erase(agent->path.begin());
-
-        // 도착하면 타이머 시작
-        if (agent->path.empty())
-        {
-            agent->hasTarget = false;
-            arrived = true;
-            searchTimer = 0.0f;
-            cout << "[Search] Arrived at last position\n";
-        }
-    }
-    else
-    {
-        dir.Normalize();
-        agent->MoveAgent(dir, agent->patrolSpeed, deltaTime);
+        auto tr = adultGhost->GetOwner()->GetTransform();
+        float newYaw = tr->GetYaw() + XMConvertToRadians(90.f) * deltaTime;
+        tr->SetEuler(Vector3(0.0f, newYaw, 0.0f));
     }
 }
 
 void AdultGhost_Search::Exit()
 {
-    hasSearchTarget = false;
-    arrived = false;
-
-    agent->externalControl = false; 
-    agent->path.clear();
-    agent->hasTarget = false;
-
-    cout << "[AdultGhost_Search] Exit" << endl;
+    adultGhost->searchReason = SearchReason::None;
+    if (adultGhost->agent)
+        adultGhost->agent->ClearTarget();
 }

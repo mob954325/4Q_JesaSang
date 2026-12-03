@@ -4,6 +4,8 @@
 #include "../../Camera/CameraController.h"
 #include "../../Object/HideObject.h"
 #include "../../Inventory/Inventory.h"
+#include "../../../Ho/Sound/PlayerSoundSource.h"
+#include "../../../Ho/Sound/SoundManager.h"
 
 void Player_Hide::Enter()
 {
@@ -24,15 +26,26 @@ void Player_Hide::Enter()
     // set sense radius
     player->curSenseRadius = 0;
 
+    // set sound
+    player->sound->StopFootStep();
+    SoundManager::Instance()->PlaySFX(SFXType::HiddenObj_Playerin_Sound);
+
     //cout << "[Player] Enter Hide State" << endl;
 }
 
 void Player_Hide::ChangeStateLogic()
 {
-    if(Input::GetKeyDown(player->interaction_Key))
+    if (Input::GetKeyDown(player->interaction_Key))
     {
-        player->curHideObject->StopHide();      // 중단할때만 종료 로직 추가
-        player->ChangeState(PlayerState::Idle);
+        player->curHideObject->StopHide();
+
+        // Hit에서 Hide로 들어온 경우에만 Hit로 복귀
+        if (player->resumeHitAfterHide && player->hitTimer < player->hitDuration)
+            player->ChangeState(PlayerState::Hit);
+        else
+            player->ChangeState(PlayerState::Idle);
+
+        player->resumeHitAfterHide = false;
     }
 }
 
@@ -55,6 +68,9 @@ void Player_Hide::Exit()
     // camera view mode change
     player->camController->SetTargetTransform(player->transform);
     player->camController->SetViewMode(CameraController::ViewMode::Quarter);
+
+    // set sound
+    SoundManager::Instance()->PlaySFX(SFXType::HiddenObj_Playerin_Sound);
 
     //cout << "[Player] Exit Hide State" << endl;
 }

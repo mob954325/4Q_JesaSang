@@ -8,16 +8,15 @@
 class SceneSystem : public Singleton<SceneSystem>
 {
 public:
-	SceneSystem(token) {};
-	~SceneSystem() = default;
+    SceneSystem(token) {};
+    ~SceneSystem() = default;
 
     void LoadSavedScenes();
-
     void CheckSceneChange();
-	void BeforUpdate();
-	void UpdateScene(float deltaTime);
-	void FixedUpdateScene(float deltaTime);
-	void LateUpdateScene(float deltaTime);
+    void BeforUpdate();
+    void UpdateScene(float deltaTime);
+    void FixedUpdateScene(float deltaTime);
+    void LateUpdateScene(float deltaTime);
 
 	std::shared_ptr<Scene> GetSceneByIndex(int index);
 	void AddScene();
@@ -25,12 +24,17 @@ public:
 	std::shared_ptr<Scene> GetCurrentScene();
 
     int GetSceneCount();
-	void ChangeSceneByIndex(int index);
+    void ChangeSceneByIndex(int index);
+    void RequestSceneLoad(const std::string& path);
+
+    bool isSceneChanging = false;
 
 private:
 	std::map<int, std::shared_ptr<Scene>> scenes;
 	std::shared_ptr<Scene> currentScene{};
 
+    std::map<int, std::string> unloadedScenePaths;
+    std::string pendingScenePath;
     int nextSceneIndex = -1;
     int currSceneIndex = -1;
 };

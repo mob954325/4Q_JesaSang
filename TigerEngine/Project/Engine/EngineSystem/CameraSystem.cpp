@@ -85,7 +85,10 @@ Camera* CameraSystem::GetCurrCamera()
     // NOTE : 씬 전환 뒤 currCamera Index 초과 방지
     if (currCameraIndex >= registered.size()) currCameraIndex = 0; // 초과 되면 0번 초기화
 
-    if (registered[currCameraIndex]->GetOwner()->GetName() == "FreeCamera") // 현재 카메라가 프리캠이면 다음 카메라로 실행
+    if (registered.empty()) return freeCamera;
+
+    auto* camera = registered[currCameraIndex];
+    if (registered.size() > 1 && camera && camera->GetOwner() && camera->GetOwner()->GetName() == "FreeCamera") // 현재 카메라가 프리캠이면 다음 카메라로 실행
     {
         NextCamera(); // ++; -> 만약 여기서도 프리캠밖에 없으면 프리캠으로 잡힐 것임.
     }
@@ -127,15 +130,22 @@ void CameraSystem::SetCurrCameraToFreeCamera()
 
 void CameraSystem::Clear()
 {
-    for (auto& cam : registered)
+    while (!registered.empty())
     {
+        Camera* cam = registered.back();
+        if (cam && cam->GetOwner() && cam->GetOwner()->GetName() == "FreeCamera")
+        {
+            registered.pop_back(); // 혹은 계속 유지할 거면 break/continue 정책을 명확히
+            continue;
+        }
         RemoveCamera(cam);
     }
 }
 
 void CameraSystem::LightCameraUpdate(float delta)
 {
-    lightCamera->Update(GetCurrCamera());
+    if (auto* camera = GetCurrCamera())
+        lightCamera->Update(camera);
 }
 
 void CameraSystem::SetScreenSize(int width, int height)

@@ -486,6 +486,24 @@ std::shared_ptr<FBXResourceAsset> FBXResourceManager::LoadFBXByPath(std::string 
 
 	if (pScene == nullptr) return std::shared_ptr<FBXResourceAsset>();
 
+    // ==== DEBUG: FBX bone/weight check ====
+    printf("\n================ FBX DEBUG ================\n");
+    printf("FBX Path: %s\n", path.c_str());
+
+    for (int i = 0; i < pScene->mNumMeshes; i++)
+    {
+        aiMesh* m = pScene->mMeshes[i];
+        printf("Mesh %d: bones=%d\n", i, m->mNumBones);
+
+        for (int b = 0; b < m->mNumBones; b++)
+            printf("  Bone: %s weights=%d\n",
+                m->mBones[b]->mName.C_Str(),
+                m->mBones[b]->mNumWeights);
+    }
+
+    printf("===========================================\n\n");
+
+
 	// 없으면 load후 map에 추가 
 	auto sharedAsset = make_shared<FBXResourceAsset>();
 
@@ -542,24 +560,8 @@ std::shared_ptr<FBXResourceAsset> FBXResourceManager::LoadFBXByPath(std::string 
         mesh.CreateIndexBuffer(device);
     }
 
-    // 피킹 aabb
-    //if (pScene->mRootNode->mNumChildren > 0) 
-    //{
-    //    if (pScene->HasAnimations()) // gltf 파일이 RootNode->mChildren[0] 이 nullptr
-    //    {
-    //        // NOTE : 애니메이션 박스들은 절반씩 위로 올려줌 ( 모델이랑 어긋나서 하드 코딩 )
-    //        sharedAsset->boxMin = Vector3::Transform(sharedAsset->boxMin, ToSimpleMathMatrix(pScene->mRootNode->mChildren[0]->mTransformation));
-    //        sharedAsset->boxMax = Vector3::Transform(sharedAsset->boxMax, ToSimpleMathMatrix(pScene->mRootNode->mChildren[0]->mTransformation));
-    //        sharedAsset->boxCenter = { 0.0f, (sharedAsset->boxMax - sharedAsset->boxMin).y / 2.0f, 0.0f };
-    //    }
-    //    else
-    //    {
-    //        sharedAsset->boxMin = Vector3::Transform(sharedAsset->boxMin, ToSimpleMathMatrix(pScene->mRootNode->mChildren[0]->mTransformation));
-    //        sharedAsset->boxMax = Vector3::Transform(sharedAsset->boxMax, ToSimpleMathMatrix(pScene->mRootNode->mChildren[0]->mTransformation));
-    //        sharedAsset->boxCenter = Vector3::Zero;
-    //    }
-    //}
-
+    // AABB 중심점 계산 추가
+    sharedAsset->boxCenter = (sharedAsset->boxMin + sharedAsset->boxMax) * 0.5f;
 
 	// map에 저장하기
 	weak_ptr<FBXResourceAsset> weakAsset = sharedAsset;
@@ -617,10 +619,10 @@ std::shared_ptr<FBXResourceAsset> FBXResourceManager::LoadStaticFBXByPath(std::s
         mesh.CreateIndexBuffer(device);
     }
 
-    // aabb bound -> 마우스 피킹용
+    // Transform 적용 후 중심점 계산
     sharedAsset->boxMin = Vector3::Transform(sharedAsset->boxMin, ToSimpleMathMatrix(pScene->mRootNode->mTransformation));
     sharedAsset->boxMax = Vector3::Transform(sharedAsset->boxMax, ToSimpleMathMatrix(pScene->mRootNode->mTransformation));
-    sharedAsset->boxCenter = Vector3::Zero;
+    sharedAsset->boxCenter = (sharedAsset->boxMin + sharedAsset->boxMax) * 0.5f;
 
     return sharedAsset;
 }
@@ -652,17 +654,17 @@ bool FBXResourceManager::LoadAnimationByPath(std::shared_ptr<FBXResourceAsset> a
 
     for (int i = 0; i < pScene->mNumAnimations; i++)
     {
-        Animation anim;
-        anim.CreateFromAssimp(pScene->mAnimations[i]);
-        anim.m_loop = loop; // 루프 설정
+        auto anim = std::make_unique<Animation>();
+        anim->CreateFromAssimp(pScene->mAnimations[i]);
+        anim->m_loop = loop; // 루프 설정
 
         // 이름 지정 
         if (!clipName.empty())
-            anim.m_name = clipName; // 외부에서 지정한 이름 사용
+            anim->m_name = clipName; // 외부에서 지정한 이름 사용
         else
-            anim.m_name = pScene->mAnimations[i]->mName.C_Str(); // Assimp 애니메이션 이름 사용
+            anim->m_name = pScene->mAnimations[i]->mName.C_Str(); // Assimp 애니메이션 이름 사용
 
-        asset->animations.push_back(anim);
+        asset->animations.push_back(std::move(anim));
     }
 
     return true;

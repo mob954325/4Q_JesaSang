@@ -2,21 +2,21 @@
   "prefab": [
     {
       "Active": true,
-      "ID": 43,
+      "ID": 3922,
       "Name": "Onggi_platform",
-      "ParentID": -1,
+      "ParentID": 3921,
       "components": [
         {
           "properties": {
             "Position": [
+              80.0,
               0.0,
-              0.0,
-              0.0
+              -1940.0
             ],
             "Rotation": [
               -0.0,
               0.0,
-              0.0
+              -0.0
             ],
             "Scale": [
               1.0,
@@ -71,7 +71,8 @@
             "UseDiffuseOverride": false,
             "UseEmissiveOverride": false,
             "UseMetallicOverride": false,
-            "UseRoughnessOverride": false
+            "UseRoughnessOverride": false,
+            "isroughnessFromShininess": false
           },
           "type": "FBXRenderer"
         },

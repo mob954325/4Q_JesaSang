@@ -17,7 +17,11 @@ class CameraController;
 class MiniGameManager;
 class JesaSangManager;
 class PlayerItemVisualizer;
+class PlayerThreatMonitor;
+class DialogueUIController;
 class IItem;
+class Effect;
+class PlayerSoundSource;
 
 // Player State Enum
 enum class PlayerState
@@ -39,16 +43,34 @@ class PlayerController : public ScriptComponent
     RTTR_ENABLE(ScriptComponent)
 
 private:
+    bool isInputLocked = false;  // 선민 Tutorial | 02.11 
+public:
+    void SetInputLock(bool lock) { isInputLocked = lock; }
+    bool IsInputLocked() const { return isInputLocked; }
+
+
+private:
+    // 치트
+    Keyboard::Keys cheatKey = Keyboard::D0;;
+    bool isCheatMode = false;
+
+private:
+    
     // --- [ Component ] ---------------------------
     Transform* transform = nullptr;
     FBXRenderer* fbxRenderer = nullptr;
     FBXData* fbxData = nullptr;
     AnimationController* animController = nullptr;
     CharacterControllerComponent* cct = nullptr;
+    PlayerSoundSource* sound = nullptr;
 
+    Effect* fireEffect = nullptr;
+    AnimationController* hitEffect = nullptr;
 
     Inventory* inventory = nullptr;
     PlayerItemVisualizer* visualizer = nullptr;
+    PlayerThreatMonitor* threatMonitor = nullptr;
+    DialogueUIController* dialogueController = nullptr;
 
     CameraController* camController = nullptr;
 
@@ -79,7 +101,7 @@ private:
     // hit
     float hitDuration = 5.0f;           // 패닉 유지시간
     float hitInvincibleTime = 3.0f;     // 패닉 무적타임
-
+    float renderDirectorTime = 0.2f;    // 패닉 렌더 연출시간
 
 
     // --- [ Controll ] ----------------------------
@@ -88,7 +110,19 @@ private:
     float curSpeed = 0.0f;
     Vector3 lookDir = Vector3::Zero;
     float curSenseRadius = 0.0f;         // 현재 기척 범위
+
+    // hit
     bool isPlayerInvincible = false;     // 현재 무적상태 여부
+    bool resumeHitAfterHide = false;     // hit->hide hit 초기화 방지
+    float hitTimer = 0.0f;               // hit 상태 지속시간 타이머
+    float invincibleTimer = 0.0f;        // hit 무적상태 지속시간 타이머
+    float renderDirectorTimer = 0.0f;    // 플레이어 렌더 깜빡거림 지속시간 타이머
+
+    // first interaction hint
+    bool isExplainedHideObject = true;      // 튜토리얼용
+    bool isExplainedSearchObject = true;    // 튜토리얼용
+    bool isExplainedTrapObject = false;
+    bool isExplainedCookingZone = false;
 
     // search object interaction
     bool  isPossibleSearch = false;            // 기획자분이 한번에 하나만 가능한 사이즈라고 하심. 중첩된다면 추가 처리필요.
@@ -160,8 +194,11 @@ public:
 private:
     // FSM
     void InitFSMStates();
-    void ChangeState(PlayerState state);
 
+public:
+    void ChangeState(PlayerState state); // 선민 | 02.12 ㅎㅎㅎㅎㅎㅎ 
+
+private:
     // Animation
     void LoadAnimation();
 
@@ -183,6 +220,9 @@ private:
     void PutFoodJesaSangInteraction(float dt);
     void GetItemAltarInteraction(float dt);
 
+    // Hit
+    void UpsateHitDuration(float dt);
+
 
 public:
     // 외부 call Funcs..
@@ -203,6 +243,22 @@ public:
     float GetCurSenseRadiuse() const;    // 플레이어 현재 기척 getter
 
 
+    // Interaction State
+    bool HasFood();           // 제사상 인터랙션 UI
+    bool HasIngredient();     // 부엌 인터랙션 UI
+    bool IsInventoryFull();   // 수색, 은신 오브젝트 인터랙션 UI
+
+
+    //// 선민 | 02.12 
+    //bool isForcedMove = false;
+    //Vector3 forcedDir;
+    //float forcedSpeed = 0.0f;
+
+    //void SetForcedMove(const Vector3& dir, float speed);
+    //void ClearForcedMove();
+
+    // 게임 종료(성공)시 Stop 로직
+    void GameSuceesPlayerStop();
 
     //---------------------------------------------------------------
     // friend

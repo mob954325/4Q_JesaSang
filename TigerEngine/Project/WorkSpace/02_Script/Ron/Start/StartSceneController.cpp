@@ -6,10 +6,17 @@
 #include "EngineSystem/SceneSystem.h"
 #include "Manager/UIManager.h"
 #include "Object/GameObject.h"
+#include "Components/AudioSourceComponent.h"
 #include "Components/UI/Image.h"
 #include "Components/RectTransform.h"
+#include "../UI/SettingsUIController.h"
 
 REGISTER_COMPONENT(StartSceneController)
+
+namespace
+{
+    constexpr const char* kTitleBgmClipId = "Intro_Title_BG";
+}
 
 RTTR_REGISTRATION
 {
@@ -38,6 +45,8 @@ void StartSceneController::OnStart()
         m_ImageRect = obj->GetComponent<RectTransform>();
     }
 
+    EnsureAudioSource();
+    PlayTitleBgm();
     ApplyLayout();
 }
 
@@ -50,8 +59,22 @@ void StartSceneController::OnUpdate(float delta)
         ApplyLayout();
     }
 
+    if (m_AudioSource && !m_AudioSource->IsPlaying())
+    {
+        PlayTitleBgm();
+    }
+
     const bool spaceDown = Input::GetKey(DirectX::Keyboard::Keys::Space);
     const bool enterDown = Input::GetKey(DirectX::Keyboard::Keys::Enter);
+    if (auto* settings = SettingsUIController::Instance())
+    {
+        if (settings->IsOpen())
+        {
+            m_PrevSpace = spaceDown;
+            m_PrevEnter = enterDown;
+            return;
+        }
+    }
 
     if (IsAdvancePressed(spaceDown, m_PrevSpace) || IsAdvancePressed(enterDown, m_PrevEnter))
     {
@@ -86,10 +109,38 @@ void StartSceneController::ApplyLayout()
 
     if (m_Image)
     {
-        m_Image->ChangeData("..\\Assets\\Resource\\CutScene\\title.png");
+        m_Image->ChangeData("..\\Assets\\Resource\\CutScene\\Title_fix.png");
     }
 
     m_LayoutApplied = true;
+}
+
+void StartSceneController::EnsureAudioSource()
+{
+    auto* owner = GetOwner();
+    if (!owner)
+    {
+        return;
+    }
+
+    m_AudioSource = owner->GetComponent<AudioSourceComponent>();
+    if (!m_AudioSource)
+    {
+        m_AudioSource = owner->AddComponent<AudioSourceComponent>();
+    }
+}
+
+void StartSceneController::PlayTitleBgm()
+{
+    if (!m_AudioSource)
+    {
+        return;
+    }
+
+    m_AudioSource->SetChannelGroup("BGM");
+    m_AudioSource->SetLoop(true);
+    m_AudioSource->SetClipId(kTitleBgmClipId);
+    m_AudioSource->Play(true);
 }
 
 void StartSceneController::LoadNextScene()
@@ -99,10 +150,7 @@ void StartSceneController::LoadNextScene()
         return;
     }
 
-    if (auto scene = SceneSystem::Instance().GetCurrentScene())
-    {
-        scene->LoadToJson(nextScenePath);
-    }
+    SceneSystem::Instance().RequestSceneLoad(nextScenePath);
 }
 
 bool StartSceneController::IsAdvancePressed(bool down, bool& prevDown)

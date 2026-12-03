@@ -1,6 +1,7 @@
 #pragma once
 #include "Components/ScriptComponent.h"
 #include <directxtk/SimpleMath.h>
+#include <string>
 
 class Transform;
 class Camera;
@@ -23,7 +24,7 @@ class CameraController : public ScriptComponent
 public:
     enum class ViewMode
     {
-        Quarter, Top
+        Quarter, Top, Front
     };
 
     ViewMode currentMode = ViewMode::Quarter;
@@ -32,15 +33,19 @@ private:
     // [ components ]
     Transform* transform = nullptr;       
     Transform* targetTr = nullptr;   
+    std::string camName = "MainCamera";
 
 
     // [ data ]
     // offset
-    Vector3 quarterOffset = { 0, 240.0f, -200.0f };
-    Vector3 quarterEuler = { 50.0f, 0.0f, 0.0f };
+    Vector3 quarterOffset = { 0, 280.0f, -200.0f };
+    Vector3 quarterEuler = { 60.0f, 0.0f, 0.0f };
 
     Vector3 topOffset = { 0, 550.0f, -20.0f };
     Vector3 topEuler = { 82.0f, 0.0f, 0.0f };
+
+    Vector3 frontOffset = { 0, 50.0f, -110.0f };
+    Vector3 frontEuler = { 10.0f, 0.0f, 0.0f };
 
     // view transition
     float viewBlendDuration = 0.65f;     // Quarter <-> Top 전환 시간
@@ -134,4 +139,26 @@ public:
     void ToggleViewMode(bool animate = true);
 
     void SetTargetTransform(Transform* tr);
+
+
+    // 선민 | 연출용 override
+    Transform* cinematicStartTr = nullptr;
+    Transform* cinematicEndTr = nullptr;
+    Transform* cinematicLookTr = nullptr;
+
+    Vector3 cinematicStartPos = Vector3::Zero;
+    Vector3 cinematicEndPos = Vector3::Zero;
+    Vector3 cinematicLookPos = Vector3::Zero;
+
+    float cinematicMoveTime = 1.5f; // 이동 시간
+    float cinematicHoldTime = 0.0f; // 멈춤 시간
+    float cinematicTimer = 0.0f;
+    bool isCinematic = false;
+
+    void PlayCinematic(Transform* startTr,
+        Transform* endTr,
+        Transform* lookTr,
+        float moveTime,
+        float holdTime);
+
 };

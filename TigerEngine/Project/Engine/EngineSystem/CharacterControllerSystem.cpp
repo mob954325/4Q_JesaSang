@@ -104,7 +104,11 @@ PxQueryHitType::Enum TriggerFilter::preFilter(
     const PxRigidActor* actor,
     PxHitFlags&)
 {
-    //  Trigger Shape만 허용
+    // Owner 또는 Controller가 유효하지 않으면 Query 대상을 허용하지 않는다.
+    if (!owner || !owner->m_Controller)
+        return PxQueryHitType::eNONE;
+
+    // Trigger Shape만 허용
     if (!(shape->getFlags() & PxShapeFlag::eTRIGGER_SHAPE))
         return PxQueryHitType::eNONE;
 
@@ -260,7 +264,7 @@ PxController* CharacterControllerSystem::CreateCapsuleCollider(
     desc.density = density;
     desc.climbingMode = PxCapsuleClimbingMode::eCONSTRAINED;
     desc.slopeLimit = cosf(PxPi / 4);   // 오를 수 있는 최대 경사 : 45도
-    desc.stepOffset = 0.2f;             // 자동으로 넘을 수 있는 턱 (20cm)
+    desc.stepOffset = 0.1f;             // 자동으로 넘을 수 있는 턱 (20cm)
     desc.contactOffset = 0.05f;         // 충돌 여유 (떨림 방지) : 값이 클수록 더 쉽게 계단으로 인식 
     desc.reportCallback = &m_ControllerHitReport;
 

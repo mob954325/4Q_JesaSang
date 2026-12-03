@@ -49,16 +49,19 @@ public:
 	nlohmann::json Serialize() override;
 	void Deserialize(nlohmann::json data) override;
 
+    BoundingFrustum GetWorldFrustum();
+
 private:
 	Matrix projection = Matrix::Identity;
+    BoundingFrustum frustum;
 
 	Vector3 inputVec{};
 	float moveSpeed = 100.0f;
 	float rotSpeed = 0.004f;
 
 	float povAngle = DirectX::XM_PIDIV2;
-	float nearDist = 0.01f;
-	float farDist = 2000.0f;
+	float nearDist = 70.0f;
+	float farDist = 1800.0f;
 
     int screenWidth = 0;
     int screenHeight = 0;

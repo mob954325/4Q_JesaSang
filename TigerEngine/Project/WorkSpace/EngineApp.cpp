@@ -18,6 +18,7 @@
 #include "Object/GameObject.h"
 
 #include "System/ObjectSystem.h"
+#include "System/InputSystem.h"
 #include "EngineSystem/CameraSystem.h"
 #include "EngineSystem/PlayModeSystem.h"
 #include "EngineSystem/LightSystem.h"
@@ -26,13 +27,14 @@
 #include "EngineSystem/DecalSystem.h"
 #include "EngineSystem/GridSystem.h"
 #include "EngineSystem/AgentSystem.h"
+#include "EngineSystem/EffectSystem.h"
 
 #include "Components/FBXData.h"
 
 namespace fs = std::filesystem;
 
 EngineApp::EngineApp(HINSTANCE hInstance)
-	: GameApp(hInstance)
+    : GameApp(hInstance)
 {
 }
 
@@ -44,17 +46,17 @@ EngineApp::~EngineApp()
 
 bool EngineApp::OnInitialize()
 {
-	RegisterAllComponents();
+    RegisterAllComponents();
 
-	// == init renderer ==
-	dxRenderer = std::static_pointer_cast<DirectX11Renderer>(renderer); 
+    // == init renderer ==
+    dxRenderer = std::static_pointer_cast<DirectX11Renderer>(renderer);
 #if _DEBUG
-	imguiRenderer = std::make_unique<ImguiRenderer>();
-	imguiRenderer->Initialize(hwnd, dxRenderer->GetDevice(), dxRenderer->GetDeviceContext());
+    imguiRenderer = std::make_unique<ImguiRenderer>();
+    imguiRenderer->Initialize(hwnd, dxRenderer->GetDevice(), dxRenderer->GetDeviceContext());
 #endif
-    
-	// == init system ==
-	FBXResourceManager::Instance().GetDevice(dxRenderer->GetDevice(), dxRenderer->GetDeviceContext());
+
+    // == init system ==
+    FBXResourceManager::Instance().GetDevice(dxRenderer->GetDevice(), dxRenderer->GetDeviceContext());
     ShaderManager::Instance().Init(dxRenderer->GetDevice(), dxRenderer->GetDeviceContext(), clientWidth, clientHeight);
     AudioManager::Instance().Initialize();
     // AudioManager::Instance().GetSystem().Set3DSettings(1.0f, 0.01f, 1.0f);// 기본 3D 설정 도플러 스케일, 거리 , 감쇠 효과
@@ -74,14 +76,15 @@ bool EngineApp::OnInitialize()
     UIManager::Instance().SetSize(clientWidth, clientHeight);
     UIManager::Instance().Init(dxRenderer->GetDevice(), dxRenderer->GetDeviceContext());
     TextureResourceManager::Instance().Init(dxRenderer->GetDevice(), dxRenderer->GetDeviceContext());
+
     renderQueue = std::make_unique<RenderQueue>();
 
 #if _DEBUG
-	editor = std::make_unique<Editor>();
-	editor->GetScreenSize(clientWidth, clientHeight);
-	editor->Initialize(dxRenderer->GetDevice(), dxRenderer->GetDeviceContext());
-	editor->GetDSV(dxRenderer->GetDepthStencilView());
-	editor->GetRTV(dxRenderer->GetBackBufferRTV());
+    editor = std::make_unique<Editor>();
+    editor->GetScreenSize(clientWidth, clientHeight);
+    editor->Initialize(dxRenderer->GetDevice(), dxRenderer->GetDeviceContext());
+    editor->GetDSV(dxRenderer->GetDepthStencilView());
+    editor->GetRTV(dxRenderer->GetBackBufferRTV());
     editor->CreatePickingStagingTex();
 #endif
 
@@ -93,18 +96,16 @@ bool EngineApp::OnInitialize()
     if(SceneSystem::Instance().GetSceneCount() == 0)
 	    SceneSystem::Instance().AddScene();			    	// create first scene
 
-	SceneSystem::Instance().ChangeSceneByIndex(0); 	// render first scene
-
-    // == find scene ==
-    //LoadSavedFirstScene(); // SceneClear 호출해서 객채 생성은 이 코드 이후에 해야함 
+	SceneSystem::Instance().ChangeSceneByIndex(0);
+    SceneSystem::Instance().CheckSceneChange(); 	// render first scene
 
 #if _DEBUG
     auto freeCamHandle = CameraSystem::Instance().CreateFreeCamera(clientWidth, clientHeight, SceneSystem::Instance().GetCurrentScene().get());
 #endif
 
 
-	// == init renderpass ==
-	// NOTE : 랜더링하는 순서대로 추가 할 것
+    // == init renderpass ==
+    // NOTE : 랜더링하는 순서대로 추가 할 것
     shadowPass = std::make_unique<ShadowPass>();
     geometryPass = std::make_unique<GeometryPass>();
     decalPass = std::make_unique<DecalPass>();
@@ -115,6 +116,7 @@ bool EngineApp::OnInitialize()
     postProcessPass = std::make_unique<PostProcessPass>();
     frustumPass = std::make_unique<FrustumPass>();
     uiPass = std::make_unique<UIRenderPass>();
+    effectPass = std::make_unique<EffectPass>();
 
     shadowPass->Init();
     geometryPass->Init();
@@ -126,22 +128,24 @@ bool EngineApp::OnInitialize()
     postProcessPass->Init();
     frustumPass->Init(dxRenderer->GetDevice(), dxRenderer->GetDeviceContext());
     uiPass->Init(dxRenderer->GetDevice());
+    effectPass->Init(dxRenderer->GetDevice());
 
     // == init world data ==
-	//WorldManager::Instance().shaderResourceView = shadowPass->GetShadowSRV();
+    //WorldManager::Instance().shaderResourceView = shadowPass->GetShadowSRV();
 
- 
+
 
 #if _DEBUG
 #else
     PlayModeSystem::Instance().SetPlayMode(PlayModeState::Playing);
 #endif
 
-	return true;
+    return true;
 }
 
 void EngineApp::OnPreUpdate()
 {
+    SceneSystem::Instance().isSceneChanging = false;
     SceneSystem::Instance().CheckSceneChange();
     ScriptSystem::Instance().CheckReadyQueue();
     RenderSystem::Instance().CheckReadyQueue();
@@ -150,23 +154,25 @@ void EngineApp::OnPreUpdate()
 void EngineApp::OnUpdate()
 {
     Camera* curCam;
-   if(PlayModeSystem::Instance().IsPlaying())
-       curCam = CameraSystem::Instance().GetCurrCamera();
-   else
+    if (PlayModeSystem::Instance().IsPlaying())
+        curCam = CameraSystem::Instance().GetCurrCamera();
+    else
         curCam = CameraSystem::Instance().GetFreeCamera();
 
-	SceneSystem::Instance().BeforUpdate();	
-	CameraSystem::Instance().FreeCameraUpdate(GameTimer::Instance().DeltaTime());
-	CameraSystem::Instance().LightCameraUpdate(GameTimer::Instance().DeltaTime());
-	WorldManager::Instance().Update(dxRenderer->GetDeviceContext(), curCam, clientWidth, clientHeight);
-	SceneSystem::Instance().UpdateScene(GameTimer::Instance().DeltaTime());
+    SceneSystem::Instance().BeforUpdate();
+    CameraSystem::Instance().FreeCameraUpdate(GameTimer::Instance().DeltaTime());
+    CameraSystem::Instance().LightCameraUpdate(GameTimer::Instance().DeltaTime());
+    if (curCam)
+        WorldManager::Instance().Update(dxRenderer->GetDeviceContext(), curCam, clientWidth, clientHeight);
+    SceneSystem::Instance().UpdateScene(GameTimer::Instance().DeltaTime());
+    EffectSystem::Instance().Update();
     AudioManager::Instance().Update();
     AnimationSystem::Instance().Update(GameTimer::Instance().DeltaTime());
 
 #if _DEBUG
 	editor->Update();
 
-    if (Input::GetKeyDown(DirectX::Keyboard::O))
+    if (InputSystem::Instance().GetKeyDown(DirectX::Keyboard::Keys::O))
     {
         index--;
         if (index < 0)
@@ -176,7 +182,7 @@ void EngineApp::OnUpdate()
         SceneSystem::Instance().ChangeSceneByIndex(index);
     }
 
-    if (Input::GetKeyDown(DirectX::Keyboard::P))
+    if (InputSystem::Instance().GetKeyDown(DirectX::Keyboard::Keys::P))
     {
         index++;
         if (index >= SceneSystem::Instance().GetSceneCount())
@@ -190,9 +196,9 @@ void EngineApp::OnUpdate()
 
 void EngineApp::OnRender()
 {
-	BeginRender(); 					// 업데이트 준비
+    BeginRender(); 					// 업데이트 준비
 
-    RenderSystem::Instance().Render(*renderQueue);
+    RenderSystem::Instance().Render(*renderQueue);  // 렌더 컴포넌트
 
     // Default CB Setting
     {
@@ -230,25 +236,40 @@ void EngineApp::OnRender()
     else
         curCam = CameraSystem::Instance().GetFreeCamera();
 
-    // render pass
-    dxRenderer->ProcessScene(*renderQueue, *shadowPass, curCam);
-    dxRenderer->ProcessScene(*renderQueue, *geometryPass, curCam);
-    dxRenderer->ProcessScene(*renderQueue, *decalPass, curCam);
-    dxRenderer->ProcessScene(*renderQueue, *lightPass, curCam);
-    dxRenderer->ProcessScene(*renderQueue, *skyboxPass, curCam);
-    dxRenderer->ProcessScene(*renderQueue, *forwardTransparentPass, curCam);
-    dxRenderer->ProcessScene(*renderQueue, *bloomPass, curCam);
-    dxRenderer->ProcessScene(*renderQueue, *postProcessPass, curCam);
-    dxRenderer->ProcessScene(*renderQueue, *uiPass, curCam);
+    // NOTE : 렌더 패스 처리하기전에 씬을 교체하는지 확인하고 교체하면 큐 클리어
+    if(SceneSystem::Instance().isSceneChanging)
+    {
+        renderQueue->Clear();
+    }
+
+    if (curCam)
+    {
+        // render pass
+        dxRenderer->ProcessScene(*renderQueue, *shadowPass, curCam);
+        dxRenderer->ProcessScene(*renderQueue, *geometryPass, curCam);
+        dxRenderer->ProcessScene(*renderQueue, *decalPass, curCam);
+        dxRenderer->ProcessScene(*renderQueue, *lightPass, curCam);
+        dxRenderer->ProcessScene(*renderQueue, *skyboxPass, curCam);
+        dxRenderer->ProcessScene(*renderQueue, *forwardTransparentPass, curCam);
+        dxRenderer->ProcessScene(*renderQueue, *effectPass, curCam);    // note : 26.02.09 파티클 패스
+        dxRenderer->ProcessScene(*renderQueue, *bloomPass, curCam);
+        dxRenderer->ProcessScene(*renderQueue, *postProcessPass, curCam);
+        bool shouldRenderGameUI = true;
+#if _DEBUG
+        shouldRenderGameUI = editor->IsGameUIVisible();
+#endif
+        if (shouldRenderGameUI)
+            dxRenderer->ProcessScene(*renderQueue, *uiPass, curCam);
+    }
 
 
 #if _DEBUG
-	editor->Render(hwnd); 	// 엔진 오버레이 렌더링
-	imguiRenderer->Render();		// imgui 렌더링
-	editor->RenderEnd(dxRenderer->GetDeviceContext());
+    editor->Render(hwnd); 	// 엔진 오버레이 렌더링
+    imguiRenderer->Render();		// imgui 렌더링
+    editor->RenderEnd(dxRenderer->GetDeviceContext());
 #endif
 
-	EndRender(); 					// 업데이트 마무리
+    EndRender(); 					// 업데이트 마무리
 }
 
 void EngineApp::OnFixedUpdate()
@@ -269,6 +290,7 @@ void EngineApp::OnFixedUpdate()
             PhysicsSystem::Instance().Simulate(fixedDt);
             AgentSystem::Instance().FixedUpdate(fixedDt);
         }
+        GridSystem::Instance().FixedUpdate(fixedDt);
 
         m_PhysicsAccumulator -= fixedDt;
     }
@@ -303,17 +325,17 @@ void GameApp::ConsoleUninitalize()
 void EngineApp::BeginRender()
 {
 #if _DEBUG
-	imguiRenderer->BeginRender();
+    imguiRenderer->BeginRender();
 #endif
-	renderer->BeginRender();
+    renderer->BeginRender();
     renderQueue->Clear();
 }
 
 void EngineApp::EndRender()
-{	
-	renderer->EndRender();
+{
+    renderer->EndRender();
 #if _DEBUG
-	imguiRenderer->EndRender();
+    imguiRenderer->EndRender();
 #endif
 }
 
@@ -412,31 +434,31 @@ LRESULT EngineApp::WndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam
 
     switch (message)
     {
-    case WM_ENTERSIZEMOVE:
-        isResize = true;
-        break;
-    case WM_EXITSIZEMOVE:
-        isResize = false;
-        RECT rc;
-        GetClientRect(hWnd, &rc);
-
-        if (rc.right - rc.left == clientWidth && rc.bottom - rc.top == clientHeight) break;
-
-        ResizeScreen(rc.right - rc.left, rc.bottom - rc.top);
-
-        break;
+    //case WM_ENTERSIZEMOVE:
+    //    isResize = true;
+    //    break;
+    //case WM_EXITSIZEMOVE:
+    //    isResize = false;
+    //    RECT rc;
+    //    GetClientRect(hWnd, &rc);
+    //
+    //    if (rc.right - rc.left == clientWidth && rc.bottom - rc.top == clientHeight) break;
+    //
+    //    ResizeScreen(rc.right - rc.left, rc.bottom - rc.top);
+    //
+    //    break;
     default:
         break;
     }
 
-	return __super::WndProc(hWnd, message, wParam, lParam);
+    return __super::WndProc(hWnd, message, wParam, lParam);
 }
 
-void EngineApp::OnInputProcess(const Keyboard::State &KeyState, const Keyboard::KeyboardStateTracker &KeyTracker, const Mouse::State &MouseState, const Mouse::ButtonStateTracker &MouseTracker)
+void EngineApp::OnInputProcess(const Keyboard::State& KeyState, const Keyboard::KeyboardStateTracker& KeyTracker, const Mouse::State& MouseState, const Mouse::ButtonStateTracker& MouseTracker)
 {
-	__super::OnInputProcess(KeyState, KeyTracker, MouseState, MouseTracker);
+    __super::OnInputProcess(KeyState, KeyTracker, MouseState, MouseTracker);
 #if _DEBUG
-	editor->OnInputProcess(KeyState, KeyTracker, MouseState, MouseTracker);
+    editor->OnInputProcess(KeyState, KeyTracker, MouseState, MouseTracker);
 #endif
 }
 
@@ -467,6 +489,7 @@ void EngineApp::OnInputProcess(const Keyboard::State &KeyState, const Keyboard::
 #include "Components/UI/Image.h"
 #include "Components/RectTransform.h"
 #include "Components/UI/TextUI.h"
+#include "RenderPass/ParticleSource/Effect.h"
 
 void EngineApp::RegisterAllComponents()
 {
@@ -505,7 +528,7 @@ void EngineApp::RegisterAllComponents()
 }
 
 void EngineApp::Woo_Registeration()
-{    
+{
 }
 
 void EngineApp::Moon_Registeration()
@@ -522,4 +545,5 @@ void EngineApp::Ho_Registeration()
     auto& cf = ComponentFactory::Instance();
 
     cf.Register<TextUI>("TextUI", ComponentCategory::UI);
+    cf.Register<Effect>("Effect", ComponentCategory::Other);
 }

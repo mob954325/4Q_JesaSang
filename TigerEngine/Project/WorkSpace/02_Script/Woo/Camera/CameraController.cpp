@@ -5,6 +5,7 @@
 #include "Object/GameObject.h"
 #include "Components/Camera.h"
 #include "EngineSystem/SceneSystem.h"
+#include "EngineSystem/CameraSystem.h"
 
 
 REGISTER_COMPONENT(CameraController)
@@ -18,6 +19,10 @@ RTTR_REGISTRATION
 
 void CameraController::OnStart()
 {
+    // set name
+    GetOwner()->GetComponent<Camera>()->SetName(camName);
+    CameraSystem::Instance().SetCurrCameraByName(camName);
+
     // get components
     transform = GetOwner()->GetComponent<Transform>();
     targetTr = SceneSystem::Instance().GetCurrentScene()->GetGameObjectByName("CameraTrackingPoint")->GetComponent<Transform>();
@@ -61,6 +66,34 @@ void CameraController::OnFixedUpdate(float delta)
         cout << "[Camera] Missing Component!" << endl;
         return;
     }
+
+    if (isCinematic)
+    {
+        cinematicTimer += delta;
+
+        float t = cinematicTimer / cinematicMoveTime;
+        if (t > 1.0f) t = 1.0f;
+
+        Vector3 pos =
+            cinematicStartPos +
+            (cinematicEndPos - cinematicStartPos) * t;
+
+        transform->SetPosition(pos);
+
+        // 항상 lookTr 바라봄
+        Vector3 lookPos = cinematicLookTr
+            ? cinematicLookTr->GetWorldPosition()
+            : cinematicLookPos;
+
+        Vector3 look = ComputeLookEulerRad(pos, lookPos);
+        transform->SetEuler(look);
+
+        if (cinematicTimer >= cinematicMoveTime + cinematicHoldTime)
+            isCinematic = false;
+
+        return; // 기존 로직 X 
+    }
+
 
     // target udpate
     const Vector3 targetPos = GetTargetPosWithOffset();
@@ -162,8 +195,8 @@ void CameraController::ResolveViewParams(float dt, Vector3& outOffset, Vector3& 
     outUseLookFocus = true;
     UpdateViewBlend(dt, outOffset, outEulerDeg, outUseLookFocus);
 
-    // top view일때는 look focus(rotation) off
-    if (!isBlendingView && currentMode == ViewMode::Top)
+    // top/front view일때는 look focus(rotation) off
+    if (!isBlendingView && (currentMode == ViewMode::Top || currentMode == ViewMode::Front))
         outUseLookFocus = false;
 }
 
@@ -245,6 +278,10 @@ void CameraController::GetModeParams(ViewMode mode, Vector3& outOffset, Vector3&
     case ViewMode::Top:
         outOffset = topOffset;
         outEulerDeg = topEuler;
+        break;
+    case ViewMode::Front:
+        outOffset = frontOffset;
+        outEulerDeg = frontEuler;
         break;
     default:
         outOffset = quarterOffset;
@@ -385,4 +422,31 @@ void CameraController::SetTargetTransform(Transform* tr)
 {
     if (!tr) return;
     targetTr = tr;
+}
+
+
+// --------------------------------------
+void CameraController::PlayCinematic(
+    Transform* startTr,
+    Transform* endTr,
+    Transform* lookTr,
+    float moveTime,
+    float holdTime)
+{
+    isCinematic = true;
+
+    cinematicStartTr = startTr;
+    cinematicEndTr = endTr;
+    cinematicLookTr = lookTr;
+
+    cinematicStartPos = startTr->GetWorldPosition();
+    cinematicEndPos = endTr->GetWorldPosition();
+    cinematicLookPos = lookTr->GetWorldPosition();
+
+    cinematicMoveTime = moveTime;
+    cinematicHoldTime = holdTime;
+    cinematicTimer = 0.0f;
+
+    camPosSmooth = cinematicStartPos; // 즉시 시작 위치로
+    transform->SetPosition(camPosSmooth);
 }

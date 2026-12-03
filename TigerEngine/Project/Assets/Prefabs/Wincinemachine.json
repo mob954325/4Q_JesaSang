@@ -1,0 +1,155 @@
+{
+  "prefab": [
+    {
+      "Active": true,
+      "ID": 4414,
+      "Name": "WinPackage",
+      "ParentID": -1,
+      "components": [
+        {
+          "properties": {
+            "Position": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "Rotation": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "Scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "type": "Transform"
+        }
+      ]
+    },
+    {
+      "Active": true,
+      "ID": 4415,
+      "Name": "WinCinemahcine",
+      "ParentID": 4414,
+      "components": [
+        {
+          "properties": {
+            "Position": [
+              186.93826293945313,
+              100.46530151367188,
+              506.9891662597656
+            ],
+            "Rotation": [
+              -0.0,
+              0.0,
+              -0.0
+            ],
+            "Scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "type": "Transform"
+        },
+        {
+          "properties": {
+            "Active": true
+          },
+          "type": "WinCinemachine"
+        }
+      ]
+    },
+    {
+      "Active": true,
+      "ID": 4416,
+      "Name": "WinCinemachineCamera",
+      "ParentID": 4415,
+      "components": [
+        {
+          "properties": {
+            "Position": [
+              0.0,
+              8.3599853515625,
+              -137.6533660888672
+            ],
+            "Rotation": [
+              -0.0,
+              0.0,
+              -0.0
+            ],
+            "Scale": [
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          "type": "Transform"
+        },
+        {
+          "properties": {
+            "angle": 1.5707963705062866,
+            "farDist": 1800.0,
+            "moveSpeed": 100.0,
+            "nearDist": 70.0,
+            "rotSpeed": 0.004000000189989805
+          },
+          "type": "Camera"
+        }
+      ]
+    },
+    {
+      "Active": true,
+      "ID": 4417,
+      "Name": "WinSpotLight",
+      "ParentID": 4414,
+      "components": [
+        {
+          "properties": {
+            "Position": [
+              185.00277709960938,
+              122.60077667236328,
+              561.51171875
+            ],
+            "Rotation": [
+              -0.0,
+              0.0,
+              -0.0
+            ],
+            "Scale": [
+              1.0,
+              0.999997079372406,
+              1.0
+            ]
+          },
+          "type": "Transform"
+        },
+        {
+          "properties": {
+            "Active": true,
+            "Color": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "Direction": [
+              0.0,
+              -1.0,
+              0.0
+            ],
+            "InnerAngle": 86.69999694824219,
+            "Intensity": 2000.0,
+            "IsSunLight": false,
+            "LightType": "Spot",
+            "OuterAngle": 0.0,
+            "Range": 123.69999694824219
+          },
+          "type": "Light"
+        }
+      ]
+    }
+  ]
+}

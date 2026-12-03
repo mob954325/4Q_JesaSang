@@ -4,7 +4,8 @@
 #include "Object/GameObject.h"
 #include "EngineSystem/SceneSystem.h"
 #include "../../Woo/Player/PlayerController.h"
-
+#include "AdultGhostController.h"
+#include "../../Ho/Sound/EnemySoundSource.h"
 
 
 REGISTER_COMPONENT(GhostInteractionZone)
@@ -48,10 +49,27 @@ void GhostInteractionZone::OnTriggerEnter(PhysicsComponent* other)
 {
     if (other->GetOwner()->GetName() == "InteractZone")
     {
-        auto* player = SceneSystem::Instance().GetCurrentScene()->GetGameObjectByName("Player");
-        if (player)
+        auto* ghostObj = GetOwner()->GetTransform()->GetParent()->GetOwner();
+        if (!ghostObj) return;
+
+        auto* controller = ghostObj->GetComponent<AdultGhostController>();
+        if (controller)
         {
-            player->GetComponent<PlayerController>()->TakeAttack(); // AI에게 공격 당했을 때 
+            controller->OnAttackHit(); // FSM 한테 알림
         }
+
+        //auto* player = SceneSystem::Instance().GetCurrentScene()->GetGameObjectByName("Player");
+        //if (player)
+        //{
+        //    player->GetComponent<PlayerController>()->TakeAttack(); // AI에게 공격 당했을 때 
+        //}
+    }
+}
+
+void GhostInteractionZone::OnCCTTriggerEnter(CharacterControllerComponent* cct)
+{
+    if (cct->GetOwner()->GetName() == "Ghost_Baby")
+    {
+        // std::cout <<" [GhostInteractionZone] OnCCTTriggerEnter : Adult is Contact Ghost_Baby " << std::endl;
     }
 }

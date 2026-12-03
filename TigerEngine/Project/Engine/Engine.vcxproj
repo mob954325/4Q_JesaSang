@@ -93,6 +93,7 @@
       <ConformanceMode>true</ConformanceMode>
       <AdditionalIncludeDirectories>$(MSBuildStartupDirectory)\Base\;$(MSBuildStartupDirectory)\External\</AdditionalIncludeDirectories>
       <LanguageStandard>stdcpp17</LanguageStandard>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
@@ -108,7 +109,7 @@
       <LanguageStandard>stdcpp20</LanguageStandard>
       <AdditionalIncludeDirectories>$(MSBuildStartupDirectory)\Base\;$(MSBuildStartupDirectory)\Externals\;$(MSBuildStartupDirectory)\Externals\AudioModule_FMOD\include;$(MSBuildStartupDirectory)\Externals\AudioModule_FMOD\fmod\inc;%(AdditionalIncludeDirectories);$(SolutionDir)ThirdParty\PhysX_5\include;$(SolutionDir)ThirdParty\PhysX_5\pxshared\include</AdditionalIncludeDirectories>
       <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
-      <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>
+      <RuntimeLibrary>MultiThreadedDebugDLL</RuntimeLibrary>
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
@@ -127,6 +128,7 @@
       <AdditionalIncludeDirectories>$(MSBuildStartupDirectory)\Base\;$(MSBuildStartupDirectory)\External\;$(MSBuildStartupDirectory)\Externals\AudioModule_FMOD\include;$(MSBuildStartupDirectory)\Externals\AudioModule_FMOD\fmod\inc;%(AdditionalIncludeDirectories);$(SolutionDir)ThirdParty\PhysX_5\include;$(SolutionDir)ThirdParty\PhysX_5\pxshared\include</AdditionalIncludeDirectories>
       <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
       <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
@@ -141,6 +143,12 @@
     <ClCompile Include="Components\RectTransform.cpp" />
     <ClCompile Include="Components\UI\Image.cpp" />
     <ClCompile Include="Components\VisionComponent.cpp" />
+    <ClCompile Include="EngineSystem\EffectSystem.cpp" />
+    <ClCompile Include="RenderPass\ParticleSource\Particle.cpp" />
+    <ClCompile Include="RenderPass\ParticleSource\SpriteSheet.cpp" />
+    <ClCompile Include="RenderPass\Renderer\EffectPass.cpp" />
+    <ClCompile Include="RenderPass\ParticleSource\Effect.cpp" />
+    <ClCompile Include="RenderPass\ParticleSource\Emitter.cpp" />
     <ClCompile Include="EngineSystem\AgentSystem.cpp" />
     <ClCompile Include="Components\UI\TextUI.cpp" />
     <ClCompile Include="Manager\TextureResourceManager.cpp" />
@@ -149,6 +157,7 @@
     <ClCompile Include="EngineSystem\DecalSystem.cpp" />
     <ClCompile Include="EngineSystem\GridSystem.cpp" />
     <ClCompile Include="Object\enableable.cpp" />
+    <ClCompile Include="RenderPass\ParticleSource\ParticleRenderer.cpp" />
     <ClCompile Include="RenderPass\Renderable\DecalVolumeMesh.cpp" />
     <ClCompile Include="RenderPass\Renderer\DecalPass.cpp" />
     <ClCompile Include="EngineSystem\AnimationSystem.cpp" />
@@ -209,6 +218,10 @@
     <ClInclude Include="Components\AnimationController.h" />
     <ClInclude Include="Components\UI\Image.h" />
     <ClInclude Include="Components\VisionComponent.h" />
+    <ClInclude Include="EngineSystem\EffectSystem.h" />
+    <ClInclude Include="RenderPass\Renderer\EffectPass.h" />
+    <ClInclude Include="RenderPass\ParticleSource\Effect.h" />
+    <ClInclude Include="RenderPass\ParticleSource\Emitter.h" />
     <ClInclude Include="EngineSystem\AgentSystem.h" />
     <ClInclude Include="Components\UI\TextUI.h" />
     <ClInclude Include="Components\UI\UITextDatas.h" />
@@ -224,6 +237,9 @@
     <ClInclude Include="EngineSystem\DecalSystem.h" />
     <ClInclude Include="EngineSystem\GridSystem.h" />
     <ClInclude Include="Object\Enableable.h" />
+    <ClInclude Include="RenderPass\ParticleSource\Particle.h" />
+    <ClInclude Include="RenderPass\ParticleSource\SpriteSheet.h" />
+    <ClInclude Include="RenderPass\ParticleSource\ParticleRenderer.h" />
     <ClInclude Include="RenderPass\Renderable\DecalVolumeMesh.h" />
     <ClInclude Include="RenderPass\Renderable\UIQuadMesh.h" />
     <ClInclude Include="RenderPass\Renderable\UIQuadVertex.h" />
@@ -283,6 +299,7 @@
     <ClInclude Include="Util\ComponentAutoRegister.h" />
     <ClInclude Include="Util\EncodeConvertHelper.h" />
     <ClInclude Include="Util\FontAtlasBuild.h" />
+    <ClInclude Include="Util\GridTypes.h" />
     <ClInclude Include="Util\JsonHelper.h" />
     <ClInclude Include="Util\Multidelegate.h" />
     <ClInclude Include="Util\PathHelper.h" />

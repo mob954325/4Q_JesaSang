@@ -3,7 +3,7 @@
     {
       "properties": {
         "Active": true,
-        "ID": 63,
+        "ID": 330,
         "Name": "DirectionalLight(Sun)",
         "ParentID": -1,
         "components": [
@@ -43,7 +43,7 @@
               ],
               "InnerAngle": 15.0,
               "Intensity": 1.0,
-              "IsSunLight": true,
+              "IsSunLight": false,
               "LightType": "Directional",
               "OuterAngle": 30.0,
               "Range": 15.0
@@ -57,26 +57,26 @@
     {
       "properties": {
         "Active": true,
-        "ID": 64,
-        "Name": "Box",
+        "ID": 331,
+        "Name": "Ground",
         "ParentID": -1,
         "components": [
           {
             "properties": {
               "Position": [
-                -0.574554443359375,
-                30.899999618530273,
-                70.19999694824219
+                6.712974548339844,
+                0.0,
+                0.0
               ],
               "Rotation": [
                 -0.0,
-                -0.20873989164829254,
-                0.0
+                0.0,
+                -0.0
               ],
               "Scale": [
-                0.5000001788139343,
-                0.5,
-                0.5000001788139343
+                10.0,
+                1.0,
+                10.0
               ]
             },
             "type": "Transform"
@@ -84,7 +84,7 @@
           {
             "properties": {
               "Active": true,
-              "DataPath": "..\\Assets\\Resource\\Cube1.fbx",
+              "DataPath": "..\\Assets\\Resource\\Ground.fbx",
               "IsStatic": true
             },
             "type": "FBXData"
@@ -138,291 +138,16 @@
     {
       "properties": {
         "Active": true,
-        "ID": 65,
-        "Name": "PlayerSoket",
-        "ParentID": 64,
-        "components": [
-          {
-            "properties": {
-              "Position": [
-                0.0,
-                0.0,
-                0.0
-              ],
-              "Rotation": [
-                0.0,
-                0.0,
-                0.0
-              ],
-              "Scale": [
-                1.0,
-                1.0,
-                1.0
-              ]
-            },
-            "type": "Transform"
-          }
-        ]
-      },
-      "type": "GameObject"
-    },
-    {
-      "properties": {
-        "Active": true,
-        "ID": 66,
-        "Name": "cam1",
+        "ID": 332,
+        "Name": "Player",
         "ParentID": -1,
         "components": [
           {
             "properties": {
               "Position": [
-                11.274999618530273,
-                120.30000305175781,
-                -100.0
-              ],
-              "Rotation": [
-                0.06457717716693878,
-                0.0,
+                358.5361328125,
+                103.59076690673828,
                 0.0
-              ],
-              "Scale": [
-                1.0,
-                1.0,
-                1.0
-              ]
-            },
-            "type": "Transform"
-          },
-          {
-            "properties": {
-              "angle": 1.5707963705062866,
-              "farDist": 2000.0,
-              "moveSpeed": 100.0,
-              "nearDist": 0.009999999776482582,
-              "rotSpeed": 0.004000000189989805
-            },
-            "type": "Camera"
-          }
-        ]
-      },
-      "type": "GameObject"
-    },
-    {
-      "properties": {
-        "Active": true,
-        "ID": 67,
-        "Name": "cam2",
-        "ParentID": -1,
-        "components": [
-          {
-            "properties": {
-              "Position": [
-                -70.625,
-                125.69999694824219,
-                41.599998474121094
-              ],
-              "Rotation": [
-                0.06457717716693878,
-                1.5707963705062866,
-                -0.2617993950843811
-              ],
-              "Scale": [
-                1.0,
-                1.0,
-                1.0
-              ]
-            },
-            "type": "Transform"
-          },
-          {
-            "properties": {
-              "angle": 1.5707963705062866,
-              "farDist": 2000.0,
-              "moveSpeed": 100.0,
-              "nearDist": 0.009999999776482582,
-              "rotSpeed": 0.004000000189989805
-            },
-            "type": "Camera"
-          }
-        ]
-      },
-      "type": "GameObject"
-    },
-    {
-      "properties": {
-        "Active": true,
-        "ID": 68,
-        "Name": "cam3",
-        "ParentID": -1,
-        "components": [
-          {
-            "properties": {
-              "Position": [
-                142.875,
-                130.0,
-                25.299999237060547
-              ],
-              "Rotation": [
-                0.06457717716693878,
-                -1.5707963705062866,
-                0.2617993950843811
-              ],
-              "Scale": [
-                1.0,
-                1.0,
-                1.0
-              ]
-            },
-            "type": "Transform"
-          },
-          {
-            "properties": {
-              "angle": 1.5707963705062866,
-              "farDist": 2000.0,
-              "moveSpeed": 100.0,
-              "nearDist": 0.009999999776482582,
-              "rotSpeed": 0.004000000189989805
-            },
-            "type": "Camera"
-          }
-        ]
-      },
-      "type": "GameObject"
-    },
-    {
-      "properties": {
-        "Active": true,
-        "ID": 69,
-        "Name": "TestWeapon",
-        "ParentID": -1,
-        "components": [
-          {
-            "properties": {
-              "Position": [
-                0.0,
-                0.0,
-                0.0
-              ],
-              "Rotation": [
-                0.0,
-                0.0,
-                0.0
-              ],
-              "Scale": [
-                1.0,
-                1.0,
-                1.0
-              ]
-            },
-            "type": "Transform"
-          }
-        ]
-      },
-      "type": "GameObject"
-    },
-    {
-      "properties": {
-        "Active": true,
-        "ID": 70,
-        "Name": "NewGameObject",
-        "ParentID": -1,
-        "components": [
-          {
-            "properties": {
-              "Position": [
-                0.0,
-                0.0,
-                0.0
-              ],
-              "Rotation": [
-                0.0,
-                0.0,
-                0.0
-              ],
-              "Scale": [
-                0.0,
-                0.0,
-                0.0
-              ]
-            },
-            "type": "Transform"
-          },
-          {
-            "properties": {
-              "Active": true,
-              "color": [
-                1.0,
-                1.0,
-                1.0,
-                1.0
-              ],
-              "drawSpacetype": "Screen",
-              "fillAmount": 1.0,
-              "imageType": "Simple",
-              "isMouseCheck": true,
-              "path": "..\\Assets\\Resource\\Bricks059_Specular.png",
-              "sliceBorderPx": [
-                0.0,
-                0.0,
-                0.0,
-                0.0
-              ],
-              "type": "Simple",
-              "zOrder": 0
-            },
-            "type": "Image"
-          },
-          {
-            "properties": {
-              "Active": true,
-              "Pivot": [
-                0.0,
-                0.0
-              ],
-              "Pos": [
-                176.1999969482422,
-                -23.700000762939453,
-                0.0
-              ],
-              "Position": [
-                0.0,
-                0.0,
-                0.0
-              ],
-              "Rotation": [
-                0.0,
-                0.0,
-                0.4000000059604645
-              ],
-              "Scale": [
-                1.0,
-                1.0,
-                1.0
-              ],
-              "Size": [
-                387.79998779296875,
-                278.70001220703125
-              ]
-            },
-            "type": "RectTransform"
-          }
-        ]
-      },
-      "type": "GameObject"
-    },
-    {
-      "properties": {
-        "Active": true,
-        "ID": 71,
-        "Name": "NewGameObject",
-        "ParentID": 64,
-        "components": [
-          {
-            "properties": {
-              "Position": [
-                -42.0,
-                112.461669921875,
-                -3.0517578125e-05
               ],
               "Rotation": [
                 -0.0,
@@ -440,6 +165,87 @@
           {
             "properties": {
               "Active": true,
+              "DataPath": "..\\Assets\\Resource\\Animation\\Player\\ani_idle_character.fbx",
+              "IsStatic": false
+            },
+            "type": "FBXData"
+          },
+          {
+            "properties": {
+              "Active": true,
+              "Alpha": 1.0,
+              "Diffuse": [
+                1.0,
+                1.0,
+                1.0,
+                1.0
+              ],
+              "DiffuseOverride": [
+                1.0,
+                1.0,
+                1.0,
+                1.0
+              ],
+              "Emissive": [
+                1.0,
+                1.0,
+                1.0,
+                1.0
+              ],
+              "EmissiveOverride": [
+                1.0,
+                1.0,
+                1.0,
+                1.0
+              ],
+              "IsGround": false,
+              "Metalic": 1.0,
+              "MetallicOverride": 1.0,
+              "RenderBlendType": "Opaque",
+              "Roughness": 1.0,
+              "RoughnessOverride": 1.0,
+              "UseDiffuseOverride": false,
+              "UseEmissiveOverride": false,
+              "UseMetallicOverride": false,
+              "UseRoughnessOverride": false,
+              "isroughnessFromShininess": false
+            },
+            "type": "FBXRenderer"
+          }
+        ]
+      },
+      "type": "GameObject"
+    },
+    {
+      "properties": {
+        "Active": true,
+        "ID": 333,
+        "Name": "NewGameObject",
+        "ParentID": 332,
+        "components": [
+          {
+            "properties": {
+              "Position": [
+                -3.5089111328125,
+                157.81088256835938,
+                26.317062377929688
+              ],
+              "Rotation": [
+                -0.0,
+                0.0,
+                -0.0
+              ],
+              "Scale": [
+                0.25,
+                0.25,
+                0.5
+              ]
+            },
+            "type": "Transform"
+          },
+          {
+            "properties": {
+              "Active": true,
               "color": [
                 1.0,
                 1.0,
@@ -448,16 +254,17 @@
               ],
               "drawSpacetype": "World",
               "fillAmount": 1.0,
-              "imageType": "Simple",
+              "imageType": "Sliced",
+              "isBillboard": true,
               "isMouseCheck": false,
-              "path": "..\\Assets\\Resource\\eyes_diff.png",
+              "path": "..\\Assets\\Resource\\00_Sample\\RampTexture.png",
               "sliceBorderPx": [
-                0.0,
-                0.0,
-                0.0,
-                0.0
+                81.80000305175781,
+                65.0,
+                40.0,
+                40.0
               ],
-              "type": "Simple",
+              "type": "Sliced",
               "zOrder": 0
             },
             "type": "Image"
@@ -467,7 +274,7 @@
               "Active": true,
               "Pivot": [
                 0.0,
-                0.0
+                0.4000000059604645
               ],
               "Pos": [
                 0.0,
@@ -485,13 +292,13 @@
                 0.0
               ],
               "Scale": [
-                1.0,
-                1.0,
-                1.0
+                8.100000381469727,
+                0.800000011920929,
+                0.20000000298023224
               ],
               "Size": [
-                72.5999984741211,
-                47.20000076293945
+                565.9000244140625,
+                160.0
               ]
             },
             "type": "RectTransform"
@@ -503,8 +310,218 @@
     {
       "properties": {
         "Active": true,
-        "ID": 73,
-        "Name": "Button",
+        "ID": 334,
+        "Name": "WinCinemahcine",
+        "ParentID": -1,
+        "components": [
+          {
+            "properties": {
+              "Position": [
+                359.3421630859375,
+                190.5639190673828,
+                0.0
+              ],
+              "Rotation": [
+                -0.0,
+                0.0,
+                -0.0
+              ],
+              "Scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "type": "Transform"
+          },
+          {
+            "properties": {
+              "Active": true
+            },
+            "type": "WinCinemachine"
+          }
+        ]
+      },
+      "type": "GameObject"
+    },
+    {
+      "properties": {
+        "Active": true,
+        "ID": 335,
+        "Name": "WinCinemachineCamera",
+        "ParentID": 334,
+        "components": [
+          {
+            "properties": {
+              "Position": [
+                0.0,
+                8.3599853515625,
+                -137.6533660888672
+              ],
+              "Rotation": [
+                -0.0,
+                0.0,
+                -0.0
+              ],
+              "Scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "type": "Transform"
+          },
+          {
+            "properties": {
+              "angle": 1.5707963705062866,
+              "farDist": 1800.0,
+              "moveSpeed": 100.0,
+              "nearDist": 70.0,
+              "rotSpeed": 0.004000000189989805
+            },
+            "type": "Camera"
+          }
+        ]
+      },
+      "type": "GameObject"
+    },
+    {
+      "properties": {
+        "Active": true,
+        "ID": 336,
+        "Name": "WinSpotLight",
+        "ParentID": -1,
+        "components": [
+          {
+            "properties": {
+              "Position": [
+                360.3035888671875,
+                253.8966827392578,
+                -2.8719749450683594
+              ],
+              "Rotation": [
+                -0.0,
+                0.0,
+                -0.0
+              ],
+              "Scale": [
+                1.0,
+                0.999997079372406,
+                1.0
+              ]
+            },
+            "type": "Transform"
+          },
+          {
+            "properties": {
+              "Active": true,
+              "Color": [
+                1.0,
+                1.0,
+                1.0,
+                1.0
+              ],
+              "Direction": [
+                0.0,
+                -1.0,
+                1.0
+              ],
+              "InnerAngle": 100.0,
+              "Intensity": 2000.0,
+              "IsSunLight": false,
+              "LightType": "Spot",
+              "OuterAngle": 200.0,
+              "Range": 200.0
+            },
+            "type": "Light"
+          }
+        ]
+      },
+      "type": "GameObject"
+    },
+    {
+      "properties": {
+        "Active": true,
+        "ID": 337,
+        "Name": "LoseCinemahcine",
+        "ParentID": -1,
+        "components": [
+          {
+            "properties": {
+              "Position": [
+                358.8431396484375,
+                169.77462768554688,
+                0.0
+              ],
+              "Rotation": [
+                -0.0,
+                0.0,
+                -0.0
+              ],
+              "Scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "type": "Transform"
+          },
+          {
+            "properties": {
+              "Active": true
+            },
+            "type": "LoseCinemachine"
+          }
+        ]
+      },
+      "type": "GameObject"
+    },
+    {
+      "properties": {
+        "Active": true,
+        "ID": 338,
+        "Name": "LoseCinemachineCamera",
+        "ParentID": 337,
+        "components": [
+          {
+            "properties": {
+              "Position": [
+                0.0,
+                90.6650390625,
+                -100.174072265625
+              ],
+              "Rotation": [
+                0.7710050344467163,
+                0.0,
+                0.0
+              ],
+              "Scale": [
+                1.0,
+                0.9999992251396179,
+                0.9999992251396179
+              ]
+            },
+            "type": "Transform"
+          },
+          {
+            "properties": {
+              "angle": 1.5707963705062866,
+              "farDist": 1800.0,
+              "moveSpeed": 100.0,
+              "nearDist": 70.0,
+              "rotSpeed": 0.004000000189989805
+            },
+            "type": "Camera"
+          }
+        ]
+      },
+      "type": "GameObject"
+    },
+    {
+      "properties": {
+        "Active": true,
+        "ID": 339,
+        "Name": "ResultPanel",
         "ParentID": -1,
         "components": [
           {
@@ -529,84 +546,40 @@
           },
           {
             "properties": {
-              "Active": false,
-              "color": [
-                1.0,
-                1.0,
-                1.0,
-                1.0
-              ],
-              "drawSpacetype": "Screen",
-              "fillAmount": 1.0,
-              "imageType": "Simple",
-              "isMouseCheck": false,
-              "path": "..\\Assets\\Resource\\Bricks059_Specular.png",
-              "sliceBorderPx": [
-                0.0,
-                0.0,
-                0.0,
-                0.0
-              ],
-              "type": "Simple",
-              "zOrder": 0
-            },
-            "type": "Image"
-          },
-          {
-            "properties": {
-              "Active": true,
-              "color": [
-                1.0,
-                1.0,
-                1.0,
-                1.0
-              ],
-              "drawSpacetype": "Screen",
-              "fillAmount": 1.0,
-              "imageType": "Simple",
-              "isMouseCheck": false,
-              "path": "..\\Assets\\Resource\\DB2X2_L01.png",
-              "sliceBorderPx": [
-                0.0,
-                0.0,
-                0.0,
-                0.0
-              ],
-              "type": "Simple",
-              "zOrder": 0
-            },
-            "type": "Image"
-          },
-          {
-            "properties": {
-              "Active": false,
-              "color": [
-                1.0,
-                1.0,
-                1.0,
-                1.0
-              ],
-              "drawSpacetype": "Screen",
-              "fillAmount": 1.0,
-              "imageType": "Simple",
-              "isMouseCheck": false,
-              "path": "..\\Assets\\Resource\\eyes_diff.png",
-              "sliceBorderPx": [
-                0.0,
-                0.0,
-                0.0,
-                0.0
-              ],
-              "type": "Simple",
-              "zOrder": 0
-            },
-            "type": "Image"
-          },
-          {
-            "properties": {
               "Active": true
             },
-            "type": "TestButton"
+            "type": "ResultPanel"
+          }
+        ]
+      },
+      "type": "GameObject"
+    },
+    {
+      "properties": {
+        "Active": true,
+        "ID": 340,
+        "Name": "WinPanel",
+        "ParentID": 339,
+        "components": [
+          {
+            "properties": {
+              "Position": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "Rotation": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "Scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "type": "Transform"
           },
           {
             "properties": {
@@ -616,8 +589,8 @@
                 0.0
               ],
               "Pos": [
-                588.4000244140625,
-                94.0,
+                0.0,
+                0.0,
                 0.0
               ],
               "Position": [
@@ -636,11 +609,324 @@
                 1.0
               ],
               "Size": [
-                200.0,
-                200.0
+                1920.0,
+                1080.0
               ]
             },
             "type": "RectTransform"
+          },
+          {
+            "properties": {
+              "Active": true,
+              "color": [
+                1.0,
+                1.0,
+                1.0,
+                1.0
+              ],
+              "drawSpacetype": "Screen",
+              "fillAmount": 1.0,
+              "imageType": "Simple",
+              "isBillboard": false,
+              "isMouseCheck": false,
+              "path": "",
+              "sliceBorderPx": [
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "type": "Simple",
+              "zOrder": 0
+            },
+            "type": "Image"
+          },
+          {
+            "properties": {
+              "Active": true
+            },
+            "type": "WinPanel"
+          }
+        ]
+      },
+      "type": "GameObject"
+    },
+    {
+      "properties": {
+        "Active": true,
+        "ID": 341,
+        "Name": "LosePanel",
+        "ParentID": 339,
+        "components": [
+          {
+            "properties": {
+              "Position": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "Rotation": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "Scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "type": "Transform"
+          },
+          {
+            "properties": {
+              "Active": true,
+              "Pivot": [
+                0.0,
+                0.0
+              ],
+              "Pos": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "Position": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "Rotation": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "Scale": [
+                1.0,
+                1.0,
+                1.0
+              ],
+              "Size": [
+                1920.0,
+                1080.0
+              ]
+            },
+            "type": "RectTransform"
+          },
+          {
+            "properties": {
+              "Active": true,
+              "color": [
+                1.0,
+                1.0,
+                1.0,
+                1.0
+              ],
+              "drawSpacetype": "Screen",
+              "fillAmount": 1.0,
+              "imageType": "Simple",
+              "isBillboard": false,
+              "isMouseCheck": false,
+              "path": "",
+              "sliceBorderPx": [
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "type": "Simple",
+              "zOrder": 0
+            },
+            "type": "Image"
+          },
+          {
+            "properties": {
+              "Active": true
+            },
+            "type": "LosePanel"
+          }
+        ]
+      },
+      "type": "GameObject"
+    },
+    {
+      "properties": {
+        "Active": true,
+        "ID": 342,
+        "Name": "Playerasdsdfas",
+        "ParentID": -1,
+        "components": [
+          {
+            "properties": {
+              "Position": [
+                197.1030731201172,
+                169.3203125,
+                0.0
+              ],
+              "Rotation": [
+                -0.0,
+                0.0,
+                -0.0
+              ],
+              "Scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "type": "Transform"
+          },
+          {
+            "properties": {
+              "b": 0.0,
+              "g": 0.0,
+              "r": 0.0
+            },
+            "type": "Player1"
+          },
+          {
+            "properties": {
+              "Active": true
+            },
+            "type": "PlayerSoundSource"
+          },
+          {
+            "properties": {
+              "Active": true,
+              "DataPath": "..\\Assets\\Resource\\00_Sample\\sphere.fbx",
+              "IsStatic": true
+            },
+            "type": "FBXData"
+          },
+          {
+            "properties": {
+              "Active": true,
+              "Alpha": 1.0,
+              "Diffuse": [
+                1.0,
+                1.0,
+                1.0,
+                1.0
+              ],
+              "DiffuseOverride": [
+                1.0,
+                1.0,
+                1.0,
+                1.0
+              ],
+              "Emissive": [
+                1.0,
+                1.0,
+                1.0,
+                1.0
+              ],
+              "EmissiveOverride": [
+                1.0,
+                1.0,
+                1.0,
+                1.0
+              ],
+              "IsGround": false,
+              "Metalic": 1.0,
+              "MetallicOverride": 1.0,
+              "RenderBlendType": "Opaque",
+              "Roughness": 1.0,
+              "RoughnessOverride": 1.0,
+              "UseDiffuseOverride": false,
+              "UseEmissiveOverride": false,
+              "UseMetallicOverride": false,
+              "UseRoughnessOverride": false,
+              "isroughnessFromShininess": false
+            },
+            "type": "FBXRenderer"
+          }
+        ]
+      },
+      "type": "GameObject"
+    },
+    {
+      "properties": {
+        "Active": true,
+        "ID": 344,
+        "Name": "SoundManager",
+        "ParentID": -1,
+        "components": [
+          {
+            "properties": {
+              "Position": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "Rotation": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "Scale": [
+                1.0,
+                1.0,
+                1.0
+              ]
+            },
+            "type": "Transform"
+          },
+          {
+            "properties": {
+              "Active": true,
+              "ChannelGroup": "",
+              "ClipId": "",
+              "Loop": false,
+              "MaxDistance": 100.0,
+              "MinDistance": 1.0,
+              "Pitch": 1.0,
+              "Volume": 1.0
+            },
+            "type": "AudioSourceComponent"
+          },
+          {
+            "properties": {
+              "Active": true,
+              "ChannelGroup": "",
+              "ClipId": "",
+              "Loop": false,
+              "MaxDistance": 100.0,
+              "MinDistance": 1.0,
+              "Pitch": 1.0,
+              "Volume": 1.0
+            },
+            "type": "AudioSourceComponent"
+          },
+          {
+            "properties": {
+              "Active": true,
+              "ChannelGroup": "",
+              "ClipId": "",
+              "Loop": false,
+              "MaxDistance": 100.0,
+              "MinDistance": 1.0,
+              "Pitch": 1.0,
+              "Volume": 1.0
+            },
+            "type": "AudioSourceComponent"
+          },
+          {
+            "properties": {
+              "Active": true,
+              "ChannelGroup": "",
+              "ClipId": "",
+              "Loop": false,
+              "MaxDistance": 100.0,
+              "MinDistance": 1.0,
+              "Pitch": 1.0,
+              "Volume": 1.0
+            },
+            "type": "AudioSourceComponent"
+          },
+          {
+            "properties": {
+              "Active": true
+            },
+            "type": "SoundManager"
           }
         ]
       },

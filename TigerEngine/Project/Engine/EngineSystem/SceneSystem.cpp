@@ -1,5 +1,6 @@
 #include "SceneSystem.h"
 #include "../Util/PathHelper.h"
+#include <algorithm>
 
 namespace fs = std::filesystem;
 
@@ -18,48 +19,77 @@ void SceneSystem::LoadSavedScenes()
         }
     }
 
+    std::sort(sceneFiles.begin(), sceneFiles.end());
     for (const auto& path : sceneFiles)
     {
-        auto scene = std::make_shared<Scene>();
-        if (!scene->LoadToJson(path.string())) continue;
-        AddScene(scene);
+        unloadedScenePaths.emplace(GetSceneCount(), path.string());
+        AddScene();
     }
 }
 
 void SceneSystem::CheckSceneChange()
 {
+    if (!pendingScenePath.empty() && currentScene)
+    {
+        auto path = std::move(pendingScenePath);
+        pendingScenePath.clear();
+        currentScene->LoadToJson(path);
+        return;
+    }
+
     if (nextSceneIndex != currSceneIndex) // 씬 전환 감지
     {
         auto it = scenes.find(nextSceneIndex);
         if (it == scenes.end()) return;
 
-        if (currentScene)
-            currentScene->CloseScene();
+        const int previousIndex = currSceneIndex;
+        auto previousScene = currentScene;
+        if (previousIndex != -1 && previousScene)
+            previousScene->CloseScene();
 
+        currSceneIndex = it->first;
         currentScene = it->second;
-        currentScene->OpenScene();
-
-        currSceneIndex = nextSceneIndex;
+        const auto path = unloadedScenePaths.find(currSceneIndex);
+        if (path != unloadedScenePaths.end())
+        {
+            if (!currentScene->LoadToJson(path->second))
+            {
+                currSceneIndex = previousIndex;
+                currentScene = previousScene;
+                if (previousIndex != -1 && currentScene)
+                    currentScene->OpenScene();
+                nextSceneIndex = currSceneIndex;
+                return;
+            }
+            unloadedScenePaths.erase(path);
+        }
+        else
+        {
+            currentScene->OpenScene();
+        }
     }
 }
 
 void SceneSystem::BeforUpdate()
 {
-	if(scenes.empty()) return;
+    if (scenes.empty()) return;
+    if (!currentScene) return;
 
-	currentScene->CheckDestroy();
+    currentScene->CheckDestroy();
 }
 
 void SceneSystem::UpdateScene(float deltaTime)
 {
-	if(scenes.empty()) return; // 씬 없어서 터지는거 방지
+    if (scenes.empty()) return; // 씬 없어서 터지는거 방지
+    if (!currentScene) return;
 
-	currentScene->OnUpdate(deltaTime);
+    currentScene->OnUpdate(deltaTime);
 }
 
 void SceneSystem::FixedUpdateScene(float deltaTime)
 {
     if (scenes.empty()) return; // 씬 없어서 터지는거 방지
+    if (!currentScene) return;
 
     currentScene->OnFixedUpdate(deltaTime);
 }
@@ -67,13 +97,14 @@ void SceneSystem::FixedUpdateScene(float deltaTime)
 void SceneSystem::LateUpdateScene(float deltaTime)
 {
     if (scenes.empty()) return; // 씬 없어서 터지는거 방지
+    if (!currentScene) return;
 
     currentScene->OnLateUpdate(deltaTime);
 }
 
 std::shared_ptr<Scene> SceneSystem::GetSceneByIndex(int index)
 {
-	return scenes.find(index)->second;
+    return scenes.find(index)->second;
 }
 
 void SceneSystem::AddScene()
@@ -86,7 +117,6 @@ void SceneSystem::AddScene(const std::shared_ptr<Scene>& scene)
     if (!scene) return;
     scenes.insert({static_cast<int>(scenes.size()), scene});
     if (!currentScene) currentScene = scene;
-    scene->CloseScene();
 }
 
 std::shared_ptr<Scene> SceneSystem::GetCurrentScene()
@@ -101,7 +131,16 @@ int SceneSystem::GetSceneCount()
 
 void SceneSystem::ChangeSceneByIndex(int index)
 {
-	if (index < 0 || index >= static_cast<int>(scenes.size())) return;
+    if (index < 0 || index >= GetSceneCount()) return;
 
-    nextSceneIndex = index; 
+    pendingScenePath.clear();
+    nextSceneIndex = index;
+}
+
+void SceneSystem::RequestSceneLoad(const std::string& path)
+{
+    if (path.empty()) return;
+
+    nextSceneIndex = currSceneIndex;
+    pendingScenePath = path;
 }

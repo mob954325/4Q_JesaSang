@@ -31,6 +31,8 @@ public:
     void ReleaseBackBufferResources();
     void CreatePickingStagingTex();
 
+    bool IsGameUIVisible() const { return isGameUIVisible; }
+
 private:
     // Menu bar
     void RenderMenuBar(HWND& hwnd);
@@ -62,6 +64,7 @@ private:
     void RenderDebugAABBDraw();
     void RenderDebugGrid();
     void RenderDebugVision();
+    void RenderDebugAgentPath();
 
     // Reender RTTR
     template<typename T>
@@ -94,7 +97,12 @@ private:
     // flags
     bool isDiretionalLightDebugOpen = false;
     bool isWorldSettingOpen = false;
+    bool isGameObjectAABBDebugOpen = false;
     bool isPhysicsDebugOpen = true;
+    bool isGridDebugOpen = true;
+    bool isVisionDebugOpen = true;
+    bool isAgentPathDebugOpen = true;
+    bool isGameUIVisible = true;
 
     std::string currScenePath{};
 
@@ -133,6 +141,10 @@ private:
     float snapRotation = 15.0f; // degrees
     float snapScale = 0.1f;
     float worldGridSize = 10.0f;
+
+    // === etc ==
+    void RenderVariantDebugger();   // 각종 디버그 보여주는 창 ( 아무거나 ) 
+    bool isOpenVariantDebugger = false;
 
 public:
 	void OnInputProcess(const Keyboard::State& KeyState, const Keyboard::KeyboardStateTracker& KeyTracker,
